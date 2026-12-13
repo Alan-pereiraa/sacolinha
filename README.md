@@ -33,12 +33,20 @@ src/
       divulgar/                 conectar WhatsApp, escolher grupo, enviar novidades
       loja/                     personalização white label com prévia ao vivo
   components/leitor-codigo.tsx  leitor de código de barras pela câmera
-  lib/supabase/                 clientes do Supabase (servidor, navegador, proxy)
+  modules/                      partes do negócio (vendas, sacolas, caderninho…), ver modules/README.md
+  shared/db/                    clientes do Supabase (servidor, navegador, proxy) e tipos gerados do banco
   lib/evolution.ts              cliente da Evolution API
+  lib/*.test.ts                 testes do Vitest
   proxy.ts                      renova a sessão e protege /painel
 supabase/migrations/            esquema do banco, regras de acesso (RLS) e Storage
+supabase/tests/database/        testes do banco (pgTAP)
+supabase/seed.sql               loja de exemplo Boutique Rosé para o ambiente local
+.github/workflows/ci.yml        testes automáticos em todo pull request
 docker/evolution/               docker-compose da Evolution API
 ```
+
+Os nomes de tabelas, colunas e todo o código ficam em inglês. Os textos da tela, este README e a
+documentação ficam em português.
 
 ## Modo demonstração
 
@@ -62,9 +70,9 @@ adicione as variáveis em *Project → Settings → Environment Variables* e fa�
 ### 1. Supabase
 
 1. Crie um projeto em [supabase.com](https://supabase.com) (o plano grátis serve para começar).
-2. Rode a migração `supabase/migrations/20261115000000_init.sql`, por um destes caminhos:
-   - **SQL Editor** do painel: cole o arquivo inteiro e clique em *Run*; ou
-   - **CLI**: `npx supabase link --project-ref SEU_REF` e depois `npx supabase db push`.
+2. Aplique as migrações de `supabase/migrations/`, em ordem:
+   - **CLI** (recomendado): `npx supabase link --project-ref SEU_REF` e depois `npx supabase db push`; ou
+   - **SQL Editor** do painel: cole cada arquivo, do mais antigo para o mais novo, e clique em *Run*.
 3. Em **Authentication → URL Configuration**:
    - *Site URL*: `http://localhost:3000` (em produção, o domínio do site)
    - *Redirect URLs*: adicione `http://localhost:3000/auth/confirm` e `https://SEU-DOMINIO/auth/confirm`
@@ -73,9 +81,20 @@ adicione as variáveis em *Project → Settings → Environment Variables* e fa�
 
 A migração cria:
 
-- **Tabelas:** `lojas`, `sacolas`, `produtos`, `variantes` (tamanho + código de barras + estoque), `vendas` e `venda_itens`.
-- **Gatilho de cadastro:** cria a loja e a primeira sacola assim que a conta é criada.
-- **Função `finalizar_venda`:** baixa o estoque e registra a venda numa única transação, sem risco de vender a mesma peça duas vezes.
+- **Tabelas:**
+
+  | Tabela | O que guarda |
+  | --- | --- |
+  | `stores` | a loja da revendedora e a personalização da vitrine |
+  | `suppliers` | as empresas que passam sacola |
+  | `consignments` | as sacolas (status `open` ou `closed`) |
+  | `products` | as peças |
+  | `product_variants` | tamanho + código de barras + estoque de cada peça |
+  | `sales` e `sale_items` | as vendas e as peças de cada venda (`pix`, `card`, `cash` ou `tab` = caderninho) |
+  | `installments` | as parcelas do caderninho |
+
+- **Gatilho de cadastro:** cria a loja, a empresa e a primeira sacola assim que a conta é criada.
+- **Função `finalize_sale`:** baixa o estoque e registra a venda numa única transação, sem risco de vender a mesma peça duas vezes.
 - **Regras de acesso (RLS):** a vitrine pública lê só peças visíveis; cada vendedora só enxerga e altera os próprios dados.
 - **Fotos:** bucket público `fotos`, em que cada loja só grava na própria pasta.
 
@@ -98,6 +117,47 @@ npm run dev
 ```
 
 Abra http://localhost:3000, crie a conta em **Criar minha loja** e cadastre as primeiras peças.
+
+## Ambiente local com Supabase
+
+Precisa do Docker ligado. O Supabase CLI já vem nas dependências do projeto.
+
+```bash
+npx supabase start          # sobe o Supabase local, aplica as migrações e o seed.sql
+npx supabase status         # mostra a URL e a chave anon para o .env.local
+npx supabase db reset       # apaga o banco local e recria do zero (migrações + seed)
+```
+
+O `seed.sql` cria a loja **Boutique Rosé** com 2 empresas, 2 sacolas, 8 peças, vendas e caderninho.
+Para entrar: `demo@sacolinha.app` / `sacolinha123`.
+
+Depois de criar uma migração, gere os tipos do banco: `npm run db:types`.
+
+## Testes e TDD
+
+O projeto segue TDD: **primeiro o teste, depois a funcionalidade**.
+
+1. Escreva o teste que descreve o comportamento novo e veja ele falhar.
+2. Faça o commit do teste (`test: ...`).
+3. Escreva o mínimo de código para o teste passar e faça o commit da implementação (`feat: ...`).
+4. Melhore o código com os testes verdes (`refactor: ...`).
+
+| Comando | O que roda |
+| --- | --- |
+| `npm test` | testes do Vitest (`src/**/*.test.ts`) |
+| `npm run test:watch` | Vitest em modo observação |
+| `npm run test:db` | testes do banco com pgTAP (`supabase/tests/database`), com o Supabase local ligado |
+| `npm run typecheck` | checagem de tipos |
+| `npm run lint` | ESLint |
+
+O **GitHub Actions** (`.github/workflows/ci.yml`) roda tudo isso em todo pull request, também depois
+de um rebase ou de novos commits, e em todo push na `main`:
+
+- **App:** lint, tipos, Vitest e build.
+- **Banco:** sobe o Postgres local com as migrações e o seed, roda os testes pgTAP e confere se
+  `database.types.ts` está em dia.
+
+A `main` só aceita merge com os dois jobs verdes (regra de proteção da branch no GitHub).
 
 > **Câmera:** o navegador só libera a câmera em `localhost` ou em HTTPS. Para testar o leitor
 > no celular durante o desenvolvimento, use `npx next dev --experimental-https` e acesse pelo
@@ -156,9 +216,9 @@ chave Pix e o texto da mensagem (com `{nome}`, `{valor}`, `{situacao}`…).
 1. Gere um segredo longo e coloque na Vercel como `CRON_SECRET` (tipo *Secret*).
 2. Guarde no banco só o hash dele (SQL Editor do Supabase):
    ```sql
-   insert into privado.config (chave, valor)
+   insert into private.config (key, value)
    values ('cron_hash', encode(extensions.digest('SEU_CRON_SECRET', 'sha256'), 'hex'))
-   on conflict (chave) do update set valor = excluded.valor;
+   on conflict (key) do update set value = excluded.value;
    ```
 3. Conecte o WhatsApp da loja em **Divulgar** (precisa da Evolution API no ar).
 
@@ -172,7 +232,7 @@ No plano Hobby a Vercel roda o agendamento uma vez por dia, em algum momento den
 - **Minha loja**: cor livre (com ajuste automático de contraste), textos da vitrine (`*palavra*` vira itálico na cor da loja), seções ligáveis e reordenáveis (destaque, vantagens, peças, sobre mim, WhatsApp), até 4 vantagens, Instagram e TikTok. Prévia ao vivo ao lado do formulário.
 - Migração: `supabase/migrations/20261120000000_empresas_e_personalizacao.sql`.
 
-> Em produção, rode uma vez no SQL Editor do Supabase (troca o índice antigo de "uma sacola aberta por loja"):
+> Em bancos criados antes dessa migração, rode uma vez no SQL Editor do Supabase (troca o índice antigo de "uma sacola aberta por loja"):
 > ```sql
 > drop index if exists public.sacolas_uma_aberta;
 > ```
@@ -180,14 +240,16 @@ No plano Hobby a Vercel roda o agendamento uma vez por dia, em algum momento den
 ## Deploy
 
 - **Next.js:** Vercel. Importe o repositório e configure as mesmas variáveis do `.env.local`.
-- **Supabase:** já fica na nuvem.
+- **Supabase:** já fica na nuvem. Aplique as migrações novas (`npx supabase db push`) **antes** de publicar a versão do app que depende delas.
+  A migração `20261213000000_rename_schema_to_english.sql` troca os nomes das tabelas e colunas para inglês sem apagar dados:
+  o app antigo para de funcionar com o banco novo, então banco e app precisam ser atualizados juntos.
 - **Evolution API:** na VPS. Se a Vercel precisar acessá-la pela internet, coloque HTTPS na frente (Caddy ou Nginx).
 
 ## Como funciona o ciclo da sacola
 
 1. **Cadastro:** a vendedora informa quando recebeu a sacola, o prazo para devolver e o % de lucro.
 2. **Peças:** cada peça cadastrada entra na sacola aberta. Cada tamanho tem o código de barras da etiqueta e a quantidade.
-3. **Venda:** bipar a etiqueta adiciona a peça. Na hora de finalizar, a função `finalizar_venda` confere e baixa o estoque.
+3. **Venda:** bipar a etiqueta adiciona a peça. Na hora de finalizar, a função `finalize_sale` confere e baixa o estoque.
 4. **Fiado:** fica em "A receber" até ela marcar *Recebi*.
 5. **Fechar a sacola:**
    - as peças restantes saem da vitrine;
