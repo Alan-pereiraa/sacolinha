@@ -12,10 +12,10 @@ async function testarBanco(): Promise<{ ok: boolean; detalhe: string }> {
   if (!CONFIG_OK) return { ok: false, detalhe: "não testado (configuração incompleta)" };
   try {
     const sb = createServerClient(SUPABASE_URL, SUPABASE_ANON_KEY, { cookies: { getAll: () => [], setAll: () => {} } });
-    const { error } = await sb.rpc("slug_disponivel", { p_slug: "teste-de-conexao" });
+    const { error } = await sb.rpc("is_slug_available", { p_slug: "teste-de-conexao" });
     if (!error) return { ok: true, detalhe: "conectado e com o banco da Sacolinha instalado" };
     if (/Invalid API key|JWT/i.test(error.message)) return { ok: false, detalhe: "o Supabase recusou a chave anon (confira se é do mesmo projeto da URL)" };
-    if (/slug_disponivel|schema cache|does not exist/i.test(error.message)) return { ok: false, detalhe: "conectou, mas a migração do banco não foi aplicada neste projeto" };
+    if (/is_slug_available|schema cache|does not exist/i.test(error.message)) return { ok: false, detalhe: "conectou, mas a migração do banco não foi aplicada neste projeto" };
     return { ok: false, detalhe: `erro do Supabase: ${error.message}` };
   } catch (e) {
     return { ok: false, detalhe: `não foi possível conectar: ${(e as Error).message}` };

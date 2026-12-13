@@ -1,68 +1,69 @@
 /* Textos e seções da vitrine: o que a loja editou, com os textos padrão como reserva. */
-import type { Loja, Secao, SecaoId, Vantagem } from "@/lib/tipos";
+import type { Benefit, Section, SectionId, Store } from "@/lib/tipos";
 
-export const SECOES_INFO: Record<SecaoId, { nome: string; descricao: string }> = {
-  destaque: { nome: "Destaque", descricao: "Faixa de promoção logo abaixo do perfil" },
-  vantagens: { nome: "Vantagens", descricao: "Até 4 motivos para comprar com você" },
-  novidades: { nome: "Produtos", descricao: "Sempre logo abaixo do perfil" },
-  sobre: { nome: "Sobre mim", descricao: "Um texto contando quem você é" },
-  contato: { nome: "Chamar no WhatsApp", descricao: "Faixa final com o botão de contato" },
+export const SECOES_INFO: Record<SectionId, { nome: string; descricao: string }> = {
+  highlight: { nome: "Destaque", descricao: "Faixa de promoção logo abaixo do perfil" },
+  benefits: { nome: "Vantagens", descricao: "Até 4 motivos para comprar com você" },
+  new_arrivals: { nome: "Produtos", descricao: "Sempre logo abaixo do perfil" },
+  about: { nome: "Sobre mim", descricao: "Um texto contando quem você é" },
+  contact: { nome: "Chamar no WhatsApp", descricao: "Faixa final com o botão de contato" },
 };
 
-export const SECOES_PADRAO: Secao[] = [
-  { id: "novidades", visivel: true },
-  { id: "destaque", visivel: true },
-  { id: "vantagens", visivel: true },
-  { id: "sobre", visivel: false },
-  { id: "contato", visivel: true },
+export const SECOES_PADRAO: Section[] = [
+  { id: "new_arrivals", visible: true },
+  { id: "highlight", visible: true },
+  { id: "benefits", visible: true },
+  { id: "about", visible: false },
+  { id: "contact", visible: true },
 ];
 
-export const VANTAGENS_PADRAO: Vantagem[] = [
-  { titulo: "Atendimento no WhatsApp", texto: "Tire dúvidas e reserve na hora" },
-  { titulo: "Entrega combinada", texto: "Dia e local que ficar bom" },
-  { titulo: "Pague como preferir", texto: "Pix, cartão ou no caderninho" },
-  { titulo: "Novidades sempre", texto: "Produtos novos a cada sacola" },
+export const VANTAGENS_PADRAO: Benefit[] = [
+  { title: "Atendimento no WhatsApp", text: "Tire dúvidas e reserve na hora" },
+  { title: "Entrega combinada", text: "Dia e local que ficar bom" },
+  { title: "Pague como preferir", text: "Pix, cartão ou no caderninho" },
+  { title: "Novidades sempre", text: "Produtos novos a cada sacola" },
 ];
 
+/** Textos padrão, com as mesmas chaves das colunas da tabela stores. */
 export const TEXTOS_PADRAO = {
-  aviso_topo: "Entrega combinada · Pix, cartão ou no caderninho",
-  destaque_etiqueta: "Coleção nova",
-  destaque_titulo: "Novidades escolhidas *pra você*",
-  destaque_texto: "Escolha seus produtos, me chama no WhatsApp e eu separo pra você. Atendimento rápido e com carinho.",
-  destaque_botao: "Ver a coleção",
-  novidades_titulo: "Novidades *da sacola*",
-  sobre_titulo: "Prazer, *eu sou a dona*",
-  sobre_texto: "",
-  contato_texto: "Ficou com alguma dúvida? *Me chama* que eu te ajudo a escolher.",
+  top_notice: "Entrega combinada · Pix, cartão ou no caderninho",
+  highlight_label: "Coleção nova",
+  highlight_title: "Novidades escolhidas *pra você*",
+  highlight_text: "Escolha seus produtos, me chama no WhatsApp e eu separo pra você. Atendimento rápido e com carinho.",
+  highlight_button: "Ver a coleção",
+  new_arrivals_title: "Novidades *da sacola*",
+  about_title: "Prazer, *eu sou a dona*",
+  about_text: "",
+  contact_text: "Ficou com alguma dúvida? *Me chama* que eu te ajudo a escolher.",
 };
 
-export type Conteudo = typeof TEXTOS_PADRAO & { vantagens: Vantagem[]; secoes: Secao[] };
+export type Conteudo = typeof TEXTOS_PADRAO & { benefits: Benefit[]; sections: Section[] };
 
 /** Junta o que a loja escreveu com os textos padrão e garante todas as seções na lista. */
-export function conteudoDaLoja(loja: Partial<Loja>): Conteudo {
+export function conteudoDaLoja(loja: Partial<Store>): Conteudo {
   const texto = (k: keyof typeof TEXTOS_PADRAO) => {
     const v = loja[k];
     return typeof v === "string" && v.trim() ? v.trim() : TEXTOS_PADRAO[k];
   };
-  const salvas = Array.isArray(loja.secoes) ? loja.secoes.filter((s) => s && s.id in SECOES_INFO) : [];
+  const salvas = Array.isArray(loja.sections) ? loja.sections.filter((s) => s && s.id in SECOES_INFO) : [];
   const todas = [...salvas, ...SECOES_PADRAO.filter((p) => !salvas.some((s) => s.id === p.id))];
   // A grade de produtos vem sempre logo depois do perfil, e sempre visível
-  const secoes: Secao[] = [{ id: "novidades", visivel: true }, ...todas.filter((s) => s.id !== "novidades")];
-  const vantagens = Array.isArray(loja.vantagens)
-    ? loja.vantagens.filter((v) => v && v.titulo?.trim()).slice(0, 4)
+  const sections: Section[] = [{ id: "new_arrivals", visible: true }, ...todas.filter((s) => s.id !== "new_arrivals")];
+  const benefits = Array.isArray(loja.benefits)
+    ? loja.benefits.filter((v) => v && v.title?.trim()).slice(0, 4)
     : VANTAGENS_PADRAO;
   return {
-    aviso_topo: typeof loja.aviso_topo === "string" ? loja.aviso_topo.trim() : TEXTOS_PADRAO.aviso_topo,
-    destaque_etiqueta: texto("destaque_etiqueta"),
-    destaque_titulo: texto("destaque_titulo"),
-    destaque_texto: texto("destaque_texto"),
-    destaque_botao: texto("destaque_botao"),
-    novidades_titulo: texto("novidades_titulo"),
-    sobre_titulo: texto("sobre_titulo"),
-    sobre_texto: typeof loja.sobre_texto === "string" ? loja.sobre_texto.trim() : "",
-    contato_texto: texto("contato_texto"),
-    vantagens,
-    secoes,
+    top_notice: typeof loja.top_notice === "string" ? loja.top_notice.trim() : TEXTOS_PADRAO.top_notice,
+    highlight_label: texto("highlight_label"),
+    highlight_title: texto("highlight_title"),
+    highlight_text: texto("highlight_text"),
+    highlight_button: texto("highlight_button"),
+    new_arrivals_title: texto("new_arrivals_title"),
+    about_title: texto("about_title"),
+    about_text: typeof loja.about_text === "string" ? loja.about_text.trim() : "",
+    contact_text: texto("contact_text"),
+    benefits,
+    sections,
   };
 }
 

@@ -1,146 +1,156 @@
-export type Categoria = "conjuntos" | "sutias" | "calcinhas" | "bodies" | "camisolas" | "outros";
+export type Category = "sets" | "bras" | "panties" | "bodysuits" | "nightgowns" | "other";
 
-export const CATEGORIAS: { id: Categoria; nome: string }[] = [
-  { id: "conjuntos", nome: "Conjuntos" },
-  { id: "sutias", nome: "Sutiãs" },
-  { id: "calcinhas", nome: "Calcinhas" },
-  { id: "bodies", nome: "Bodies" },
-  { id: "camisolas", nome: "Camisolas" },
-  { id: "outros", nome: "Outros" },
+export const CATEGORIES: { id: Category; nome: string }[] = [
+  { id: "sets", nome: "Conjuntos" },
+  { id: "bras", nome: "Sutiãs" },
+  { id: "panties", nome: "Calcinhas" },
+  { id: "bodysuits", nome: "Bodies" },
+  { id: "nightgowns", nome: "Camisolas" },
+  { id: "other", nome: "Outros" },
 ];
 
 export function nomeCategoria(id: string) {
-  return CATEGORIAS.find((c) => c.id === id)?.nome ?? "Outros";
+  return CATEGORIES.find((c) => c.id === id)?.nome ?? "Outros";
 }
 
-export type Loja = {
+export type Theme = "rose" | "lilac" | "peach" | "sage";
+export type Font = "elegant" | "romantic" | "modern";
+export type PhotoShape = "arch" | "soft" | "square";
+
+export type Store = {
   id: string;
-  dono_id: string;
-  nome: string;
+  owner_id: string;
+  name: string;
   slug: string;
-  cidade: string | null;
+  city: string | null;
   whatsapp: string | null;
-  tema: string;
-  fonte: string;
-  formato: string;
+  theme: string;
+  font: string;
+  photo_shape: string;
   logo_url: string | null;
-  capa_url: string | null;
-  wa_instancia?: string | null;
-  wa_grupo_id?: string | null;
-  wa_grupo_nome?: string | null;
-  cobranca_ativa?: boolean;
-  cobranca_dias_antes?: number;
-  cobranca_repetir_dias?: number;
-  cobranca_max_atraso?: number;
-  cobranca_mensagem?: string | null;
-  chave_pix?: string | null;
-  cor_personalizada?: string | null;
-  aviso_topo?: string | null;
-  destaque_etiqueta?: string | null;
-  destaque_titulo?: string | null;
-  destaque_texto?: string | null;
-  destaque_botao?: string | null;
-  novidades_titulo?: string | null;
-  sobre_titulo?: string | null;
-  sobre_texto?: string | null;
-  contato_texto?: string | null;
-  vantagens?: Vantagem[] | null;
-  secoes?: Secao[] | null;
+  cover_url: string | null;
+  wa_instance?: string | null;
+  wa_group_id?: string | null;
+  wa_group_name?: string | null;
+  reminders_enabled?: boolean;
+  reminder_days_before?: number;
+  reminder_repeat_days?: number;
+  reminder_max_overdue?: number;
+  reminder_message?: string | null;
+  pix_key?: string | null;
+  custom_color?: string | null;
+  top_notice?: string | null;
+  highlight_label?: string | null;
+  highlight_title?: string | null;
+  highlight_text?: string | null;
+  highlight_button?: string | null;
+  new_arrivals_title?: string | null;
+  about_title?: string | null;
+  about_text?: string | null;
+  contact_text?: string | null;
+  benefits?: Benefit[] | null;
+  sections?: Section[] | null;
   instagram?: string | null;
   tiktok?: string | null;
 };
 
-export type Parcela = {
+export type SaleItemSummary = { product_name: string; size: string; quantity: number };
+
+export type Installment = {
   id: string;
-  venda_id: string;
-  numero: number;
-  total_parcelas: number;
-  valor: number;
-  vence_em: string;
-  pago_em: string | null;
-  lembretes: number;
-  ultimo_lembrete_em: string | null;
-  vendas?: {
-    cliente_nome: string | null;
-    cliente_whatsapp: string | null;
-    cobranca_automatica: boolean;
-    criado_em: string;
-    venda_itens?: { produto_nome: string; tamanho: string; quantidade: number }[];
+  sale_id: string;
+  number: number;
+  total_installments: number;
+  amount: number;
+  due_on: string;
+  paid_at: string | null;
+  reminders_sent: number;
+  last_reminder_on: string | null;
+  sales?: {
+    customer_name: string | null;
+    customer_whatsapp: string | null;
+    auto_reminders: boolean;
+    created_at: string;
+    sale_items?: SaleItemSummary[];
   } | null;
 };
 
-export type Sacola = {
+export type ConsignmentStatus = "open" | "closed";
+
+export type Consignment = {
   id: string;
-  loja_id: string;
-  nome: string;
-  recebida_em: string;
-  devolver_ate: string;
-  percentual_lucro: number;
-  status: "aberta" | "fechada";
-  fornecedora_id?: string | null;
+  store_id: string;
+  name: string;
+  received_on: string;
+  return_by: string;
+  profit_percent: number;
+  status: ConsignmentStatus;
+  supplier_id?: string | null;
 };
 
-export type Variante = {
+export type Variant = {
   id: string;
-  produto_id: string;
-  tamanho: string;
-  codigo_barras: string | null;
-  estoque: number;
-  vendidos: number;
+  product_id: string;
+  size: string;
+  barcode: string | null;
+  stock: number;
+  sold: number;
 };
 
-export type Produto = {
+export type Product = {
   id: string;
-  loja_id: string;
-  sacola_id: string | null;
-  nome: string;
-  categoria: Categoria;
-  descricao: string | null;
-  cor: string | null;
-  preco: number;
-  fotos: string[];
-  visivel: boolean;
-  novidade_enviada_em: string | null;
-  criado_em: string;
-  variantes?: Variante[];
+  store_id: string;
+  consignment_id: string | null;
+  name: string;
+  category: Category;
+  description: string | null;
+  color: string | null;
+  price: number;
+  photos: string[];
+  visible: boolean;
+  announced_at: string | null;
+  created_at: string;
+  product_variants?: Variant[];
 };
 
-export type Venda = {
+/** "tab" é o Caderninho (venda a prazo em parcelas) */
+export type PaymentMethod = "pix" | "card" | "cash" | "tab";
+
+export type Sale = {
   id: string;
   total: number;
-  lucro: number;
-  /** "fiado" é o Caderninho (o nome no banco ficou o antigo) */
-  forma_pagamento: "pix" | "cartao" | "dinheiro" | "fiado";
-  parcelas: number;
-  cliente_nome: string | null;
-  cliente_whatsapp?: string | null;
-  cobranca_automatica?: boolean;
-  pago: boolean;
-  criado_em: string;
-  venda_itens?: { produto_nome: string; tamanho: string; quantidade: number }[];
+  profit: number;
+  payment_method: PaymentMethod;
+  installments: number;
+  customer_name: string | null;
+  customer_whatsapp?: string | null;
+  auto_reminders?: boolean;
+  paid: boolean;
+  created_at: string;
+  sale_items?: SaleItemSummary[];
 };
 
 /** Colunas da loja que a vitrine pública pode ler (o anon não tem acesso às colunas de WhatsApp). */
-export const COLUNAS_LOJA_PUBLICA =
-  "id, dono_id, nome, slug, cidade, whatsapp, tema, fonte, formato, logo_url, capa_url, " +
-  "cor_personalizada, aviso_topo, destaque_etiqueta, destaque_titulo, destaque_texto, destaque_botao, " +
-  "novidades_titulo, sobre_titulo, sobre_texto, contato_texto, vantagens, secoes, instagram, tiktok";
+export const PUBLIC_STORE_COLUMNS =
+  "id, owner_id, name, slug, city, whatsapp, theme, font, photo_shape, logo_url, cover_url, " +
+  "custom_color, top_notice, highlight_label, highlight_title, highlight_text, highlight_button, " +
+  "new_arrivals_title, about_title, about_text, contact_text, benefits, sections, instagram, tiktok";
 
-export type Fornecedora = {
+export type Supplier = {
   id: string;
-  nome: string;
-  percentual_lucro: number;
-  prazo_dias: number;
+  name: string;
+  profit_percent: number;
+  term_days: number;
 };
 
 /** Sacola aberta com o nome da empresa (para listas e seletores). */
-export type SacolaComEmpresa = Sacola & { fornecedoras?: { nome: string } | null };
+export type ConsignmentWithSupplier = Consignment & { suppliers?: { name: string } | null };
 
-export type SecaoId = "destaque" | "vantagens" | "novidades" | "sobre" | "contato";
-export type Secao = { id: SecaoId; visivel: boolean };
-export type Vantagem = { titulo: string; texto: string };
+export type SectionId = "highlight" | "benefits" | "new_arrivals" | "about" | "contact";
+export type Section = { id: SectionId; visible: boolean };
+export type Benefit = { title: string; text: string };
 
 /** "Sacola de Novembro · Lingerie Bella" */
-export function nomeDaSacola(s: SacolaComEmpresa) {
-  return s.fornecedoras?.nome ? `${s.nome} · ${s.fornecedoras.nome}` : s.nome;
+export function nomeDaSacola(s: ConsignmentWithSupplier) {
+  return s.suppliers?.name ? `${s.name} · ${s.suppliers.name}` : s.name;
 }

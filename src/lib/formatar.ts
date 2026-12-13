@@ -32,9 +32,9 @@ export function slugify(texto: string) {
 
 export const FORMAS_PAGAMENTO = {
   pix: "Pix",
-  cartao: "Cartão",
-  dinheiro: "Dinheiro",
-  fiado: "Caderninho",
+  card: "Cartão",
+  cash: "Dinheiro",
+  tab: "Caderninho",
 } as const;
 
 /** Link do WhatsApp com mensagem pronta. */

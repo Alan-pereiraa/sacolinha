@@ -15,7 +15,7 @@ import {
   type TemaId,
 } from "@/lib/temas";
 import { SECOES_INFO, TEXTOS_PADRAO, VANTAGENS_PADRAO, conteudoDaLoja } from "@/lib/conteudo";
-import type { Loja, Produto, Secao, Vantagem } from "@/lib/tipos";
+import type { Store, Product, Section, Benefit } from "@/lib/tipos";
 import { linkWhatsApp } from "@/lib/formatar";
 import { AvisoTopo, PerfilLoja, RedesSociais, SecoesDaVitrine } from "@/components/vitrine/secoes";
 import { IconeUpload } from "@/components/icones";
@@ -23,27 +23,27 @@ import { IconeUpload } from "@/components/icones";
 const LARGURA_PREVIA = 1240;
 
 type Textos = {
-  aviso_topo: string;
-  destaque_etiqueta: string;
-  destaque_titulo: string;
-  destaque_texto: string;
-  destaque_botao: string;
-  novidades_titulo: string;
-  sobre_titulo: string;
-  sobre_texto: string;
-  contato_texto: string;
+  top_notice: string;
+  highlight_label: string;
+  highlight_title: string;
+  highlight_text: string;
+  highlight_button: string;
+  new_arrivals_title: string;
+  about_title: string;
+  about_text: string;
+  contact_text: string;
 };
 
 const CAMPOS_TEXTO: { chave: keyof Textos; rotulo: string; max: number; multilinha?: boolean; dica?: string }[] = [
-  { chave: "aviso_topo", rotulo: "Faixa do topo", max: 140, dica: "Deixe vazio para tirar a faixa." },
-  { chave: "destaque_etiqueta", rotulo: "Destaque · etiqueta", max: 40 },
-  { chave: "destaque_titulo", rotulo: "Destaque · título", max: 90 },
-  { chave: "destaque_texto", rotulo: "Destaque · texto", max: 240, multilinha: true },
-  { chave: "destaque_botao", rotulo: "Destaque · botão", max: 30 },
-  { chave: "novidades_titulo", rotulo: "Título das peças", max: 60 },
-  { chave: "sobre_titulo", rotulo: "Sobre mim · título", max: 60 },
-  { chave: "sobre_texto", rotulo: "Sobre mim · texto", max: 1200, multilinha: true, dica: "A seção só aparece com texto." },
-  { chave: "contato_texto", rotulo: "Faixa do WhatsApp · texto", max: 160 },
+  { chave: "top_notice", rotulo: "Faixa do topo", max: 140, dica: "Deixe vazio para tirar a faixa." },
+  { chave: "highlight_label", rotulo: "Destaque · etiqueta", max: 40 },
+  { chave: "highlight_title", rotulo: "Destaque · título", max: 90 },
+  { chave: "highlight_text", rotulo: "Destaque · texto", max: 240, multilinha: true },
+  { chave: "highlight_button", rotulo: "Destaque · botão", max: 30 },
+  { chave: "new_arrivals_title", rotulo: "Título das peças", max: 60 },
+  { chave: "about_title", rotulo: "Sobre mim · título", max: 60 },
+  { chave: "about_text", rotulo: "Sobre mim · texto", max: 1200, multilinha: true, dica: "A seção só aparece com texto." },
+  { chave: "contact_text", rotulo: "Faixa do WhatsApp · texto", max: 160 },
 ];
 
 function Grupo({ titulo, children, aberto = false }: { titulo: string; children: React.ReactNode; aberto?: boolean }) {
@@ -58,33 +58,33 @@ function Grupo({ titulo, children, aberto = false }: { titulo: string; children:
   );
 }
 
-export function FormLoja({ loja, produtos }: { loja: Loja; produtos: Produto[] }) {
+export function FormLoja({ loja, produtos }: { loja: Store; produtos: Product[] }) {
   const [estado, acao, salvando] = useActionState(salvarLoja, undefined);
-  const [nome, setNome] = useState(loja.nome);
-  const [tema, setTema] = useState<TemaId>(loja.tema as TemaId);
-  const [cor, setCor] = useState(loja.cor_personalizada ?? "");
-  const [fonte, setFonte] = useState<FonteId>(loja.fonte as FonteId);
-  const [formato, setFormato] = useState<FormatoId>(loja.formato as FormatoId);
+  const [nome, setNome] = useState(loja.name);
+  const [tema, setTema] = useState<TemaId>(loja.theme as TemaId);
+  const [cor, setCor] = useState(loja.custom_color ?? "");
+  const [fonte, setFonte] = useState<FonteId>(loja.font as FonteId);
+  const [formato, setFormato] = useState<FormatoId>(loja.photo_shape as FormatoId);
   const [logo, setLogo] = useState(loja.logo_url ?? "");
-  const [capa, setCapa] = useState(loja.capa_url ?? "");
+  const [capa, setCapa] = useState(loja.cover_url ?? "");
   const [instagram, setInstagram] = useState(loja.instagram ?? "");
   const [tiktok, setTiktok] = useState(loja.tiktok ?? "");
   const [textos, setTextos] = useState<Textos>({
-    aviso_topo: loja.aviso_topo ?? TEXTOS_PADRAO.aviso_topo,
-    destaque_etiqueta: loja.destaque_etiqueta ?? "",
-    destaque_titulo: loja.destaque_titulo ?? "",
-    destaque_texto: loja.destaque_texto ?? "",
-    destaque_botao: loja.destaque_botao ?? "",
-    novidades_titulo: loja.novidades_titulo ?? "",
-    sobre_titulo: loja.sobre_titulo ?? "",
-    sobre_texto: loja.sobre_texto ?? "",
-    contato_texto: loja.contato_texto ?? "",
+    top_notice: loja.top_notice ?? TEXTOS_PADRAO.top_notice,
+    highlight_label: loja.highlight_label ?? "",
+    highlight_title: loja.highlight_title ?? "",
+    highlight_text: loja.highlight_text ?? "",
+    highlight_button: loja.highlight_button ?? "",
+    new_arrivals_title: loja.new_arrivals_title ?? "",
+    about_title: loja.about_title ?? "",
+    about_text: loja.about_text ?? "",
+    contact_text: loja.contact_text ?? "",
   });
   const inicial = conteudoDaLoja(loja);
-  const [secoes, setSecoes] = useState<Secao[]>(inicial.secoes);
-  const [vantagens, setVantagens] = useState<Vantagem[]>(() => {
-    const v = Array.isArray(loja.vantagens) ? loja.vantagens : VANTAGENS_PADRAO;
-    return [...v, ...Array(4).fill({ titulo: "", texto: "" })].slice(0, 4);
+  const [secoes, setSecoes] = useState<Section[]>(inicial.sections);
+  const [vantagens, setVantagens] = useState<Benefit[]>(() => {
+    const v = Array.isArray(loja.benefits) ? loja.benefits : VANTAGENS_PADRAO;
+    return [...v, ...Array(4).fill({ title: "", text: "" })].slice(0, 4);
   });
   const [enviando, setEnviando] = useState<"" | "logo" | "capa">("");
   const [erroFoto, setErroFoto] = useState("");
@@ -130,20 +130,20 @@ export function FormLoja({ loja, produtos }: { loja: Loja; produtos: Produto[] }
       return n;
     });
 
-  const lojaPrevia: Loja = {
+  const lojaPrevia: Store = {
     ...loja,
-    nome: nome || "Sua loja",
-    tema,
-    cor_personalizada: corValida ? cor : null,
-    fonte,
-    formato,
+    name: nome || "Sua loja",
+    theme: tema,
+    custom_color: corValida ? cor : null,
+    font: fonte,
+    photo_shape: formato,
     logo_url: logo || null,
-    capa_url: capa || null,
+    cover_url: capa || null,
     instagram: instagram.replace(/^@/, "") || null,
     tiktok: tiktok.replace(/^@/, "") || null,
     ...textos,
-    secoes,
-    vantagens: vantagens.filter((v) => v.titulo.trim()),
+    sections: secoes,
+    benefits: vantagens.filter((v) => v.title.trim()),
   };
   const conteudo = conteudoDaLoja(lojaPrevia);
   const classeFonte = FONTES[fonte].classe;
@@ -175,7 +175,7 @@ export function FormLoja({ loja, produtos }: { loja: Loja; produtos: Produto[] }
             </div>
             <div className="flex flex-[1_1_180px] flex-col gap-2">
               <label htmlFor="cidade" className="rotulo">Cidade</label>
-              <input id="cidade" name="cidade" defaultValue={loja.cidade ?? ""} className="campo" />
+              <input id="cidade" name="cidade" defaultValue={loja.city ?? ""} className="campo" />
             </div>
           </div>
           <div className="flex items-center gap-2.5 rounded-2xl bg-soft px-3.5 py-3">
@@ -309,17 +309,17 @@ export function FormLoja({ loja, produtos }: { loja: Loja; produtos: Produto[] }
           <p className="-mt-2 text-[13px] text-muted">Os produtos vêm logo depois do perfil. Ligue, desligue e mude a ordem do resto.</p>
           <ul className="flex flex-col gap-2">
             {secoes.map((s, i) => (
-              <li key={s.id} className={`flex items-center gap-3 rounded-2xl border-[1.5px] px-3.5 py-2.5 ${s.visivel ? "border-petal bg-white" : "border-dashed border-petal bg-blush"}`}>
+              <li key={s.id} className={`flex items-center gap-3 rounded-2xl border-[1.5px] px-3.5 py-2.5 ${s.visible ? "border-petal bg-white" : "border-dashed border-petal bg-blush"}`}>
                 <input
                   type="checkbox"
                   aria-label={`Mostrar ${SECOES_INFO[s.id].nome}`}
-                  checked={s.visivel}
-                  disabled={s.id === "novidades"}
-                  onChange={() => setSecoes((l) => l.map((x) => (x.id === s.id ? { ...x, visivel: !x.visivel } : x)))}
+                  checked={s.visible}
+                  disabled={s.id === "new_arrivals"}
+                  onChange={() => setSecoes((l) => l.map((x) => (x.id === s.id ? { ...x, visible: !x.visible } : x)))}
                   className="size-5 shrink-0 accent-[var(--deep)]"
                 />
                 <span className="flex min-w-0 flex-1 flex-col">
-                  <span className={`font-semibold ${s.visivel ? "" : "text-muted"}`}>{SECOES_INFO[s.id].nome}</span>
+                  <span className={`font-semibold ${s.visible ? "" : "text-muted"}`}>{SECOES_INFO[s.id].nome}</span>
                   <span className="truncate text-[12px] text-muted">{SECOES_INFO[s.id].descricao}</span>
                 </span>
                 <span className="flex gap-1">
@@ -342,7 +342,7 @@ export function FormLoja({ loja, produtos }: { loja: Loja; produtos: Produto[] }
                 <textarea
                   id={c.chave}
                   name={c.chave}
-                  rows={c.chave === "sobre_texto" ? 5 : 3}
+                  rows={c.chave === "about_text" ? 5 : 3}
                   maxLength={c.max}
                   value={textos[c.chave]}
                   onChange={(e) => setTextos((t) => ({ ...t, [c.chave]: e.target.value }))}
@@ -372,7 +372,7 @@ export function FormLoja({ loja, produtos }: { loja: Loja; produtos: Produto[] }
               <label className="sr-only" htmlFor={`vant-t-${i}`}>Vantagem {i + 1}: título</label>
               <input
                 id={`vant-t-${i}`}
-                value={v.titulo}
+                value={v.title}
                 maxLength={40}
                 onChange={(e) => setVantagens((l) => l.map((x, j) => (j === i ? { ...x, titulo: e.target.value } : x)))}
                 placeholder="Título"
@@ -381,7 +381,7 @@ export function FormLoja({ loja, produtos }: { loja: Loja; produtos: Produto[] }
               <label className="sr-only" htmlFor={`vant-x-${i}`}>Vantagem {i + 1}: texto</label>
               <input
                 id={`vant-x-${i}`}
-                value={v.texto}
+                value={v.text}
                 maxLength={80}
                 onChange={(e) => setVantagens((l) => l.map((x, j) => (j === i ? { ...x, texto: e.target.value } : x)))}
                 placeholder="Texto curto"
@@ -421,7 +421,7 @@ export function FormLoja({ loja, produtos }: { loja: Loja; produtos: Produto[] }
             style={{ ...estiloDoTema(tema, corValida ? cor : null), width: LARGURA_PREVIA, zoom }}
             className="bg-blush pb-10 text-ink"
           >
-            <AvisoTopo texto={conteudo.aviso_topo} />
+            <AvisoTopo texto={conteudo.top_notice} />
             <PerfilLoja loja={lojaPrevia} conteudo={conteudo} fonte={classeFonte} whats="#" totalPecas={produtos.length} />
             <div className="h-6" />
             <SecoesDaVitrine

@@ -1,7 +1,7 @@
 /*
  * Cliente falso do Supabase para o modo demonstração.
  * Implementa só o que o app usa: from().select/insert/update/delete com filtros simples,
- * relações (produtos↔variantes, vendas→venda_itens), rpc() e auth.
+ * relações (products↔product_variants, sales→sale_items), rpc() e auth.
  * Os dados ficam na memória do servidor: reiniciam quando o servidor reinicia.
  */
 import { DEMO_USER, LOJA_ID, dadosIniciais } from "./dados";
@@ -21,18 +21,18 @@ function anexarRelacoes(tabela: string, linhas: Linha[], select: string) {
   const db = banco();
   return linhas.map((l) => {
     const r: Linha = { ...l };
-    const sacolaDe = (sid: unknown) => db.sacolas.find((s) => s.id === sid) ?? null;
-    if (tabela === "produtos" && select.includes("variantes")) r.variantes = db.variantes.filter((v) => v.produto_id === l.id);
-    if (tabela === "produtos" && /sacolas(!inner)?\(/.test(select)) r.sacolas = sacolaDe(l.sacola_id);
-    if (tabela === "variantes" && select.includes("produtos")) {
-      const p = db.produtos.find((x) => x.id === l.produto_id);
-      r.produtos = p ? (/sacolas(!inner)?\(/.test(select) ? { ...p, sacolas: sacolaDe(p.sacola_id) } : p) : null;
+    const sacolaDe = (sid: unknown) => db.consignments.find((s) => s.id === sid) ?? null;
+    if (tabela === "products" && select.includes("product_variants")) r.product_variants = db.product_variants.filter((v) => v.product_id === l.id);
+    if (tabela === "products" && /consignments(!inner)?\(/.test(select)) r.consignments = sacolaDe(l.consignment_id);
+    if (tabela === "product_variants" && select.includes("products")) {
+      const p = db.products.find((x) => x.id === l.product_id);
+      r.products = p ? (/consignments(!inner)?\(/.test(select) ? { ...p, consignments: sacolaDe(p.consignment_id) } : p) : null;
     }
-    if (tabela === "sacolas" && select.includes("fornecedoras")) r.fornecedoras = (db.fornecedoras ?? []).find((f) => f.id === l.fornecedora_id) ?? null;
-    if (tabela === "vendas" && select.includes("venda_itens")) r.venda_itens = db.venda_itens.filter((i) => i.venda_id === l.id);
-    if (tabela === "parcelas" && select.includes("vendas")) {
-      const v = db.vendas.find((x) => x.id === l.venda_id);
-      r.vendas = v ? { ...v, venda_itens: db.venda_itens.filter((i) => i.venda_id === v.id) } : null;
+    if (tabela === "consignments" && select.includes("suppliers")) r.suppliers = (db.suppliers ?? []).find((f) => f.id === l.supplier_id) ?? null;
+    if (tabela === "sales" && select.includes("sale_items")) r.sale_items = db.sale_items.filter((i) => i.sale_id === l.id);
+    if (tabela === "installments" && select.includes("sales")) {
+      const v = db.sales.find((x) => x.id === l.sale_id);
+      r.sales = v ? { ...v, sale_items: db.sale_items.filter((i) => i.sale_id === v.id) } : null;
     }
     return r;
   });
@@ -95,7 +95,7 @@ class Consulta implements PromiseLike<{ data: unknown; error: { message: string 
     return this;
   }
   gt(campo: string, v: number) {
-    // Em relação 1-N (ex.: variantes.estoque), basta um item satisfazer, como no !inner do PostgREST
+    // Em relação 1-N (ex.: product_variants.stock), basta um item satisfazer, como no !inner do PostgREST
     this.filtros.push((l) => valores(l, campo).some((x) => Number(x) > v));
     return this;
   }
@@ -139,41 +139,41 @@ class Consulta implements PromiseLike<{ data: unknown; error: { message: string 
     if (this.op === "insert") {
       const novos: Linha[] = (Array.isArray(this.payload) ? this.payload : [this.payload!]).map((p) => ({
         id: crypto.randomUUID(),
-        criado_em: new Date().toISOString(),
-        ...(this.tabela === "variantes" ? { estoque: 1, vendidos: 0 } : {}),
-        ...(this.tabela === "produtos" ? { fotos: [], visivel: true, novidade_enviada_em: null } : {}),
-        ...(this.tabela === "sacolas" ? { status: "aberta", fechada_em: null } : {}),
+        created_at: new Date().toISOString(),
+        ...(this.tabela === "product_variants" ? { stock: 1, sold: 0 } : {}),
+        ...(this.tabela === "products" ? { photos: [], visible: true, announced_at: null } : {}),
+        ...(this.tabela === "consignments" ? { status: "open", closed_at: null } : {}),
         ...p,
       }));
       for (const n of novos) {
-        if (this.tabela === "variantes" && n.codigo_barras && tabela.some((v) => v.loja_id === n.loja_id && v.codigo_barras === n.codigo_barras))
-          return { data: null, error: { message: "duplicate key value violates unique constraint variantes_loja_id_codigo_barras_key" } };
-        if (this.tabela === "sacolas" && tabela.some((s) => s.fornecedora_id === n.fornecedora_id && s.status === "aberta"))
-          return { data: null, error: { message: "duplicate key sacolas_uma_aberta_por_empresa" } };
-        if (this.tabela === "fornecedoras" && tabela.some((f) => f.loja_id === n.loja_id && String(f.nome).toLowerCase() === String(n.nome).toLowerCase()))
-          return { data: null, error: { message: "duplicate key fornecedoras_loja_id_nome_key" } };
+        if (this.tabela === "product_variants" && n.barcode && tabela.some((v) => v.store_id === n.store_id && v.barcode === n.barcode))
+          return { data: null, error: { message: "duplicate key value violates unique constraint product_variants_store_id_barcode_key" } };
+        if (this.tabela === "consignments" && tabela.some((s) => s.supplier_id === n.supplier_id && s.status === "open"))
+          return { data: null, error: { message: "duplicate key consignments_one_open_per_supplier" } };
+        if (this.tabela === "suppliers" && tabela.some((f) => f.store_id === n.store_id && String(f.name).toLowerCase() === String(n.name).toLowerCase()))
+          return { data: null, error: { message: "duplicate key suppliers_store_id_name_key" } };
       }
       tabela.push(...novos);
       return this.resultado(clone(novos));
     }
 
-    const comRelacoes = anexarRelacoes(this.tabela, tabela, this.campos + (this.filtros.length ? " produtos" : ""));
+    const comRelacoes = anexarRelacoes(this.tabela, tabela, this.campos + (this.filtros.length ? " products" : ""));
     const alvos = comRelacoes.filter((l) => this.filtros.every((f) => f(l)));
     const ids = new Set(alvos.map((a) => a.id));
 
     if (this.op === "update") {
       const p = this.payload as Linha;
-      if (this.tabela === "variantes" && p.codigo_barras) {
-        const conflito = tabela.some((v) => !ids.has(v.id) && v.loja_id === LOJA_ID && v.codigo_barras === p.codigo_barras);
-        if (conflito) return { data: null, error: { message: "duplicate key value violates unique constraint variantes_loja_id_codigo_barras_key" } };
+      if (this.tabela === "product_variants" && p.barcode) {
+        const conflito = tabela.some((v) => !ids.has(v.id) && v.store_id === LOJA_ID && v.barcode === p.barcode);
+        if (conflito) return { data: null, error: { message: "duplicate key value violates unique constraint product_variants_store_id_barcode_key" } };
       }
       tabela.forEach((l) => ids.has(l.id) && Object.assign(l, p));
-      if (this.tabela === "parcelas") sincronizarVendas();
+      if (this.tabela === "installments") sincronizarVendas();
       return { data: null, error: null };
     }
     if (this.op === "delete") {
       db[this.tabela] = tabela.filter((l) => !ids.has(l.id));
-      if (this.tabela === "produtos") db.variantes = db.variantes.filter((v) => !ids.has(v.produto_id));
+      if (this.tabela === "products") db.product_variants = db.product_variants.filter((v) => !ids.has(v.product_id));
       return { data: null, error: null };
     }
 
@@ -204,54 +204,56 @@ class Consulta implements PromiseLike<{ data: unknown; error: { message: string 
 }
 
 type ArgsVenda = {
-  p_itens: { variante_id: string; quantidade: number }[];
-  p_forma: string;
-  p_parcelas: number;
-  p_cliente_nome: string | null;
-  p_cliente_whatsapp: string | null;
-  p_primeiro_venc: string | null;
-  p_venc_pela_sacola: boolean;
-  p_cobrar_auto: boolean;
+  p_items: { variant_id: string; quantity: number }[];
+  p_method: string;
+  p_installments?: number;
+  p_customer_name?: string | null;
+  p_customer_whatsapp?: string | null;
+  p_first_due_on?: string | null;
+  p_due_by_consignment?: boolean;
+  p_auto_reminders?: boolean;
 };
 
+/** Mesma regra da função finalize_sale do banco. */
 function finalizarVenda(args: ArgsVenda) {
   const db = banco();
-  if (args.p_forma === "caderninho" && !args.p_cliente_nome?.trim()) return { data: null, error: { message: "Caderninho: informe o nome de quem vai pagar" } };
-  let whats = (args.p_cliente_whatsapp ?? "").replace(/\D/g, "") || null;
+  if (!["pix", "card", "cash", "tab"].includes(args.p_method)) return { data: null, error: { message: "Forma de pagamento inválida" } };
+  const cad = args.p_method === "tab";
+  if (cad && !args.p_customer_name?.trim()) return { data: null, error: { message: "Caderninho: informe o nome de quem vai pagar" } };
+  let whats = (args.p_customer_whatsapp ?? "").replace(/\D/g, "") || null;
   if (whats && whats.length >= 10 && whats.length <= 11) whats = "55" + whats;
   if (whats && (whats.length < 12 || whats.length > 13)) return { data: null, error: { message: "WhatsApp da cliente inválido" } };
   const itens: { v: Linha; p: Linha; q: number }[] = [];
   let total = 0;
-  for (const it of args.p_itens) {
-    const v = db.variantes.find((x) => x.id === it.variante_id && x.loja_id === LOJA_ID);
+  for (const it of args.p_items) {
+    const v = db.product_variants.find((x) => x.id === it.variant_id && x.store_id === LOJA_ID);
     if (!v) return { data: null, error: { message: "Peça não encontrada" } };
-    const p = db.produtos.find((x) => x.id === v.produto_id)!;
-    if ((v.estoque as number) < it.quantidade) return { data: null, error: { message: `Sem estoque: ${p.nome} (${v.tamanho})` } };
-    itens.push({ v, p, q: it.quantidade });
-    total += Number(p.preco) * it.quantidade;
+    const p = db.products.find((x) => x.id === v.product_id)!;
+    if ((v.stock as number) < it.quantity) return { data: null, error: { message: `Sem estoque: ${p.name} (${v.size})` } };
+    itens.push({ v, p, q: it.quantity });
+    total += Number(p.price) * it.quantity;
   }
   total = Math.round(total * 100) / 100;
   const vendaId = crypto.randomUUID();
   // Lucro peça a peça, com o % da sacola (empresa) de cada uma
-  const sacolaDe = (sid: unknown) => db.sacolas.find((s) => s.id === sid);
+  const sacolaDe = (sid: unknown) => db.consignments.find((s) => s.id === sid);
   let lucroTotal = 0;
   for (const { v, p, q } of itens) {
-    v.estoque = (v.estoque as number) - q;
-    v.vendidos = (v.vendidos as number) + q;
-    const lucro = Math.round(Number(p.preco) * q * Number(sacolaDe(p.sacola_id)?.percentual_lucro ?? 0)) / 100;
+    v.stock = (v.stock as number) - q;
+    v.sold = (v.sold as number) + q;
+    const lucro = Math.round(Number(p.price) * q * Number(sacolaDe(p.consignment_id)?.profit_percent ?? 0)) / 100;
     lucroTotal += lucro;
-    db.venda_itens.push({ id: crypto.randomUUID(), venda_id: vendaId, variante_id: v.id, produto_nome: p.nome, tamanho: v.tamanho, preco: p.preco, quantidade: q, sacola_id: p.sacola_id ?? null, lucro });
+    db.sale_items.push({ id: crypto.randomUUID(), sale_id: vendaId, variant_id: v.id, product_name: p.name, size: v.size, price: p.price, quantity: q, consignment_id: p.consignment_id ?? null, profit: lucro });
   }
-  const idsSacolas = [...new Set(itens.map((i) => i.p.sacola_id).filter(Boolean))];
-  const prazos = idsSacolas.map((s) => sacolaDe(s)).filter((s) => s?.status === "aberta").map((s) => String(s!.devolver_ate)).sort();
-  const sacola = prazos.length ? { devolver_ate: prazos[0] } : null;
-  const cad = args.p_forma === "caderninho";
-  const n = cad ? Math.max(1, Math.min(12, args.p_parcelas)) : 1;
-  db.vendas.push({
-    id: vendaId, loja_id: LOJA_ID, sacola_id: idsSacolas.length === 1 ? idsSacolas[0] : null, total,
-    lucro: Math.round(lucroTotal * 100) / 100, forma_pagamento: cad ? "fiado" : args.p_forma,
-    parcelas: n, cliente_nome: args.p_cliente_nome?.trim() || null, cliente_whatsapp: cad ? whats : null,
-    cobranca_automatica: cad && Boolean(whats) && args.p_cobrar_auto, pago: !cad, criado_em: new Date().toISOString(),
+  const idsSacolas = [...new Set(itens.map((i) => i.p.consignment_id).filter(Boolean))];
+  const prazos = idsSacolas.map((s) => sacolaDe(s)).filter((s) => s?.status === "open").map((s) => String(s!.return_by)).sort();
+  const sacola = prazos.length ? { return_by: prazos[0] } : null;
+  const n = cad ? Math.max(1, Math.min(12, args.p_installments ?? 1)) : 1;
+  db.sales.push({
+    id: vendaId, store_id: LOJA_ID, consignment_id: idsSacolas.length === 1 ? idsSacolas[0] : null, total,
+    profit: Math.round(lucroTotal * 100) / 100, payment_method: args.p_method,
+    installments: n, customer_name: args.p_customer_name?.trim() || null, customer_whatsapp: cad ? whats : null,
+    auto_reminders: cad && Boolean(whats) && (args.p_auto_reminders ?? true), paid: !cad, created_at: new Date().toISOString(),
   });
   if (cad) {
     const hoje = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
@@ -259,34 +261,34 @@ function finalizarVenda(args: ArgsVenda) {
     const base = Math.trunc((total / n) * 100) / 100;
     for (let i = 1; i <= n; i++) {
       let venc: Date;
-      if (args.p_venc_pela_sacola && sacola) {
-        const dias = Math.max(0, Math.round((dia(String(sacola.devolver_ate)).getTime() - dia(hoje).getTime()) / 86_400_000));
+      if (args.p_due_by_consignment && sacola) {
+        const dias = Math.max(0, Math.round((dia(String(sacola.return_by)).getTime() - dia(hoje).getTime()) / 86_400_000));
         venc = dia(hoje);
         venc.setDate(venc.getDate() + Math.ceil((dias * i) / n));
       } else {
-        venc = dia(args.p_primeiro_venc ?? hoje);
-        if (!args.p_primeiro_venc) venc.setDate(venc.getDate() + 30);
+        venc = dia(args.p_first_due_on ?? hoje);
+        if (!args.p_first_due_on) venc.setDate(venc.getDate() + 30);
         const d = venc.getDate();
         venc.setDate(1);
         venc.setMonth(venc.getMonth() + i - 1);
         venc.setDate(Math.min(d, new Date(venc.getFullYear(), venc.getMonth() + 1, 0).getDate()));
       }
-      db.parcelas.push({
-        id: crypto.randomUUID(), loja_id: LOJA_ID, venda_id: vendaId, numero: i, total_parcelas: n,
-        valor: i === n ? Math.round((total - base * (n - 1)) * 100) / 100 : base, vence_em: venc.toISOString().slice(0, 10),
-        pago_em: null, lembretes: 0, lembretes_atraso: 0, ultimo_lembrete_em: null, criado_em: new Date().toISOString(),
+      db.installments.push({
+        id: crypto.randomUUID(), store_id: LOJA_ID, sale_id: vendaId, number: i, total_installments: n,
+        amount: i === n ? Math.round((total - base * (n - 1)) * 100) / 100 : base, due_on: venc.toISOString().slice(0, 10),
+        paid_at: null, reminders_sent: 0, overdue_reminders_sent: 0, last_reminder_on: null, created_at: new Date().toISOString(),
       });
     }
   }
   return { data: vendaId, error: null };
 }
 
-/** No demo, receber/desfazer parcela atualiza venda.pago como o gatilho do banco. */
+/** No demo, receber/desfazer parcela atualiza sales.paid como o gatilho do banco. */
 function sincronizarVendas() {
   const db = banco();
-  for (const v of db.vendas) {
-    if (v.forma_pagamento !== "fiado") continue;
-    v.pago = !db.parcelas.some((p) => p.venda_id === v.id && !p.pago_em);
+  for (const v of db.sales) {
+    if (v.payment_method !== "tab") continue;
+    v.paid = !db.installments.some((p) => p.sale_id === v.id && !p.paid_at);
   }
 }
 
@@ -296,8 +298,8 @@ export function criarClienteDemo() {
   return {
     from: (tabela: string) => new Consulta(tabela),
     rpc: async (nome: string, args: Record<string, unknown>) => {
-      if (nome === "slug_disponivel") return { data: !banco().lojas.some((l) => l.slug === args.p_slug), error: null };
-      if (nome === "finalizar_venda") return finalizarVenda(args as unknown as ArgsVenda);
+      if (nome === "is_slug_available") return { data: !banco().stores.some((l) => l.slug === args.p_slug), error: null };
+      if (nome === "finalize_sale") return finalizarVenda(args as unknown as ArgsVenda);
       return { data: null, error: { message: `rpc ${nome} indisponível na demonstração` } };
     },
     auth: {

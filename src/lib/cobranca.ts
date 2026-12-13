@@ -30,9 +30,9 @@ export function situacaoDaParcela(venceEm: string, hoje = hojeBrasil()) {
 
 export type StatusParcela = "paga" | "atrasada" | "hoje" | "proxima" | "futura";
 
-export function statusDaParcela(p: { vence_em: string; pago_em: string | null }, hoje = hojeBrasil()): StatusParcela {
-  if (p.pago_em) return "paga";
-  const d = diasEntre(hoje, p.vence_em);
+export function statusDaParcela(p: { due_on: string; paid_at: string | null }, hoje = hojeBrasil()): StatusParcela {
+  if (p.paid_at) return "paga";
+  const d = diasEntre(hoje, p.due_on);
   if (d < 0) return "atrasada";
   if (d === 0) return "hoje";
   if (d <= 7) return "proxima";

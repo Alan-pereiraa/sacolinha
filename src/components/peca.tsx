@@ -7,16 +7,16 @@ export function IlustracaoPeca({ categoria, tamanho = 120 }: { categoria: string
   const sw = tamanho > 80 ? 1.2 : 2;
   return (
     <svg width={tamanho} height={tamanho} viewBox="0 0 64 64" aria-hidden="true" {...traco} strokeWidth={sw}>
-      {categoria === "calcinhas" ? (
+      {categoria === "panties" ? (
         <path d="M10 20 L54 20 L52 26 C44 30 38 38 36 48 L28 48 C26 38 20 30 12 26 Z" {...corpo} />
-      ) : categoria === "bodies" ? (
+      ) : categoria === "bodysuits" ? (
         <path d="M22 8 L25 8 C26 16 38 16 39 8 L42 8 L44 30 L48 42 C40 43 36 47 34 54 L30 54 C28 47 24 43 16 42 L20 30 Z" {...corpo} />
-      ) : categoria === "camisolas" ? (
+      ) : categoria === "nightgowns" ? (
         <>
           <path d="M24 6 L26 6 L28 18 L36 18 L38 6 L40 6 L42 22 L50 56 L14 56 L22 22 Z" {...corpo} />
           <path d="M22 22 C28 27 36 27 42 22" />
         </>
-      ) : categoria === "outros" || !["sutias", "conjuntos"].includes(categoria) ? (
+      ) : categoria === "other" || !["bras", "sets"].includes(categoria) ? (
         <>
           {/* etiqueta de preço: produto genérico */}
           <path d="M14 30 L30 14 L50 14 L50 34 L34 50 Z" {...corpo} />

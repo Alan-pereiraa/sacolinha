@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getMinhaLoja, getSacolasAbertas } from "@/lib/loja";
-import type { Produto } from "@/lib/tipos";
+import type { Product } from "@/lib/tipos";
 import { excluirProduto } from "../../actions";
 import { FormProduto } from "../form-produto";
 
@@ -10,15 +10,15 @@ export const metadata: Metadata = { title: "Editar peça" };
 export default async function EditarProdutoPage({ params }: PageProps<"/painel/produtos/[id]">) {
   const { id } = await params;
   const { supabase, loja } = await getMinhaLoja();
-  const { data } = await supabase.from("produtos").select("*, variantes(*)").eq("id", id).eq("loja_id", loja.id).maybeSingle();
+  const { data } = await supabase.from("products").select("*, product_variants(*)").eq("id", id).eq("store_id", loja.id).maybeSingle();
   if (!data) notFound();
   const sacolas = await getSacolasAbertas(loja.id);
-  const produto = data as Produto;
-  produto.variantes?.sort((a, b) => a.tamanho.localeCompare(b.tamanho, "pt-BR", { numeric: true }));
+  const produto = data as Product;
+  produto.product_variants?.sort((a, b) => a.size.localeCompare(b.size, "pt-BR", { numeric: true }));
 
   return (
     <>
-      <h1 className="titulo text-4xl">Editar <span className="italic text-deep">{produto.nome}</span></h1>
+      <h1 className="titulo text-4xl">Editar <span className="italic text-deep">{produto.name}</span></h1>
       <FormProduto lojaId={loja.id} produto={produto} sacolas={sacolas} />
       <details className="cartao">
         <summary className="cursor-pointer font-bold text-deep">Excluir peça</summary>

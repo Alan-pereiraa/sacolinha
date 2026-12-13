@@ -21,7 +21,7 @@ export function WizardCadastro() {
   const [slug, setSlug] = useState("");
   const [slugEditado, setSlugEditado] = useState(false);
   const [slugStatus, setSlugStatus] = useState<{ ok: boolean; motivo?: string } | null>(null);
-  const [tema, setTema] = useState<TemaId>("rosa");
+  const [tema, setTema] = useState<TemaId>("rose");
   const etapas = useRef<(HTMLFieldSetElement | null)[]>([]);
 
   const hoje = new Date().toISOString().slice(0, 10);

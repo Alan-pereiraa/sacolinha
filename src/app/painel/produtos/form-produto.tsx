@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useActionState, useState } from "react";
 import { salvarProduto } from "../actions";
-import { CATEGORIAS, nomeDaSacola, type Produto, type SacolaComEmpresa } from "@/lib/tipos";
+import { CATEGORIES, nomeDaSacola, type Product, type ConsignmentWithSupplier } from "@/lib/tipos";
 import { enviarFoto } from "@/lib/upload";
 import { LeitorCodigo } from "@/components/leitor-codigo";
 import { IconeCodigo, IconeMais, IconeUpload, IconeX } from "@/components/icones";
@@ -18,22 +18,22 @@ export function FormProduto({
   sacolaInicial,
 }: {
   lojaId: string;
-  produto?: Produto;
+  produto?: Product;
   codigoInicial?: string;
-  sacolas?: SacolaComEmpresa[];
+  sacolas?: ConsignmentWithSupplier[];
   sacolaInicial?: string;
 }) {
   // Sacola só se escolhe entre as abertas; peça de sacola fechada fica onde está
-  const sacolaAtual = produto ? produto.sacola_id : sacolaInicial;
-  const podeEscolherSacola = sacolas.length > 1 && (!produto || sacolas.some((s) => s.id === produto.sacola_id));
+  const sacolaAtual = produto ? produto.consignment_id : sacolaInicial;
+  const podeEscolherSacola = sacolas.length > 1 && (!produto || sacolas.some((s) => s.id === produto.consignment_id));
   const [estado, acao, salvando] = useActionState(salvarProduto, undefined);
-  const [fotos, setFotos] = useState<string[]>(produto?.fotos ?? []);
+  const [fotos, setFotos] = useState<string[]>(produto?.photos ?? []);
   const [enviando, setEnviando] = useState(false);
   const [erroFoto, setErroFoto] = useState("");
   const [lendoLinha, setLendoLinha] = useState<string | null>(null);
   const [variantes, setVariantes] = useState<LinhaVariante[]>(
-    produto?.variantes?.length
-      ? produto.variantes.map((v) => ({ chave: v.id, id: v.id, tamanho: v.tamanho, codigo_barras: v.codigo_barras ?? "", estoque: v.estoque, vendidos: v.vendidos }))
+    produto?.product_variants?.length
+      ? produto.product_variants.map((v) => ({ chave: v.id, id: v.id, tamanho: v.size, codigo_barras: v.barcode ?? "", estoque: v.stock, vendidos: v.sold }))
       : [{ chave: "nova-0", tamanho: "", codigo_barras: codigoInicial ?? "", estoque: 1, vendidos: 0 }],
   );
 
@@ -78,7 +78,7 @@ export function FormProduto({
               >
                 <option value="" disabled>Escolha a sacola</option>
                 {sacolas.map((s) => (
-                  <option key={s.id} value={s.id}>{nomeDaSacola(s)} · {Number(s.percentual_lucro)}% de lucro</option>
+                  <option key={s.id} value={s.id}>{nomeDaSacola(s)} · {Number(s.profit_percent)}% de lucro</option>
                 ))}
               </select>
             </div>
@@ -86,30 +86,30 @@ export function FormProduto({
           {!podeEscolherSacola && sacolas.length === 1 && !produto && <input type="hidden" name="sacola_id" value={sacolas[0].id} />}
           <div className="flex flex-col gap-2">
             <label htmlFor="nome" className="rotulo">Nome da peça</label>
-            <input id="nome" name="nome" required minLength={2} defaultValue={produto?.nome} className="campo" placeholder="Ex.: Vestido Midi Floral" />
+            <input id="nome" name="nome" required minLength={2} defaultValue={produto?.name} className="campo" placeholder="Ex.: Vestido Midi Floral" />
           </div>
           <div className="flex flex-wrap gap-4">
             <div className="flex flex-[1_1_200px] flex-col gap-2">
               <label htmlFor="categoria" className="rotulo">Categoria</label>
-              <select id="categoria" name="categoria" defaultValue={produto?.categoria ?? "conjuntos"} className="campo">
-                {CATEGORIAS.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}
+              <select id="categoria" name="categoria" defaultValue={produto?.category ?? "sets"} className="campo">
+                {CATEGORIES.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}
               </select>
             </div>
             <div className="flex flex-[1_1_160px] flex-col gap-2">
               <label htmlFor="preco" className="rotulo">Preço (R$)</label>
-              <input id="preco" name="preco" required inputMode="decimal" defaultValue={produto ? String(produto.preco).replace(".", ",") : ""} className="campo" placeholder="89,90" />
+              <input id="preco" name="preco" required inputMode="decimal" defaultValue={produto ? String(produto.price).replace(".", ",") : ""} className="campo" placeholder="89,90" />
             </div>
             <div className="flex flex-[1_1_160px] flex-col gap-2">
               <label htmlFor="cor" className="rotulo">Cor</label>
-              <input id="cor" name="cor" defaultValue={produto?.cor ?? ""} className="campo" placeholder="Rosé" />
+              <input id="cor" name="cor" defaultValue={produto?.color ?? ""} className="campo" placeholder="Rosé" />
             </div>
           </div>
           <div className="flex flex-col gap-2">
             <label htmlFor="descricao" className="rotulo">Descrição</label>
-            <textarea id="descricao" name="descricao" rows={3} defaultValue={produto?.descricao ?? ""} className="campo h-auto py-3" placeholder="Tecido, caimento, como usar…" />
+            <textarea id="descricao" name="descricao" rows={3} defaultValue={produto?.description ?? ""} className="campo h-auto py-3" placeholder="Tecido, caimento, como usar…" />
           </div>
           <label className="flex items-center gap-3 text-sm">
-            <input type="checkbox" name="visivel" defaultChecked={produto?.visivel ?? true} className="size-5 accent-[var(--deep)]" />
+            <input type="checkbox" name="visivel" defaultChecked={produto?.visible ?? true} className="size-5 accent-[var(--deep)]" />
             Mostrar na vitrine
           </label>
         </section>

@@ -4,8 +4,8 @@
  */
 import Link from "next/link";
 import type { Conteudo } from "@/lib/conteudo";
-import type { Loja, Produto, SecaoId } from "@/lib/tipos";
-import { CATEGORIAS } from "@/lib/tipos";
+import type { Store, Product, SectionId } from "@/lib/tipos";
+import { CATEGORIES } from "@/lib/tipos";
 import { brl } from "@/lib/formatar";
 import { POR_PAGINA } from "@/lib/cache";
 import { miniatura } from "@/lib/fotos";
@@ -14,7 +14,7 @@ import { FotoPeca } from "@/components/peca";
 import { IconeBusca, IconeCaixa, IconeChat, IconeInstagram, IconePin } from "@/components/icones";
 import { TituloLoja } from "@/components/titulo-loja";
 
-type Base = { loja: Loja; conteudo: Conteudo; fonte: string; formatoFoto: string; whats: string | null; compacto?: boolean };
+type Base = { loja: Store; conteudo: Conteudo; fonte: string; formatoFoto: string; whats: string | null; compacto?: boolean };
 
 export function AvisoTopo({ texto }: { texto: string }) {
   if (!texto) return null;
@@ -29,19 +29,19 @@ export function PerfilLoja({
   whats,
   totalPecas,
 }: {
-  loja: Loja;
+  loja: Store;
   conteudo: Conteudo;
   fonte: string;
   whats: string | null;
   totalPecas: number;
 }) {
-  const bio = conteudo.sobre_texto || conteudo.destaque_texto;
+  const bio = conteudo.about_text || conteudo.highlight_text;
   return (
-    <section aria-label={loja.nome} className="mx-auto max-w-[1240px] sm:px-6">
+    <section aria-label={loja.name} className="mx-auto max-w-[1240px] sm:px-6">
       <div className="relative h-44 overflow-hidden bg-deep sm:h-72 sm:rounded-b-[28px] lg:h-80">
-        {loja.capa_url ? (
+        {loja.cover_url ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={loja.capa_url} alt="" className="absolute inset-0 h-full w-full object-cover" />
+          <img src={loja.cover_url} alt="" className="absolute inset-0 h-full w-full object-cover" />
         ) : (
           <div aria-hidden="true" className="absolute inset-0">
             <span className="absolute -top-16 -left-10 size-64 rounded-full bg-white/10" />
@@ -58,18 +58,18 @@ export function PerfilLoja({
             <img src={loja.logo_url} alt="" className="size-28 rounded-full object-cover sm:size-40" />
           ) : (
             <span className={`flex size-28 items-center justify-center rounded-full bg-soft text-5xl text-deep sm:size-40 sm:text-6xl ${fonte}`}>
-              {loja.nome.trim()[0]?.toUpperCase()}
+              {loja.name.trim()[0]?.toUpperCase()}
             </span>
           )}
         </div>
 
         <div className="flex min-w-0 flex-1 flex-col items-center gap-1.5 text-center sm:items-start sm:pb-2 sm:text-left">
-          <h1 className={`text-3xl leading-tight not-italic sm:text-[40px] ${fonte}`}>{loja.nome}</h1>
+          <h1 className={`text-3xl leading-tight not-italic sm:text-[40px] ${fonte}`}>{loja.name}</h1>
           <p className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-sm text-muted sm:justify-start">
-            {loja.cidade && (
+            {loja.city && (
               <span className="inline-flex items-center gap-1">
                 <IconePin tamanho={16} />
-                {loja.cidade}
+                {loja.city}
               </span>
             )}
             <span>
@@ -107,13 +107,13 @@ function SecaoDestaque({ loja, conteudo, fonte }: Base) {
     <section className="mx-auto max-w-[1240px] px-3 sm:px-6">
       <div className="relative flex flex-wrap items-center justify-between gap-5 overflow-hidden rounded-2xl bg-soft px-6 py-6 sm:px-10 sm:py-8">
         <div className="relative flex min-w-0 flex-[1_1_320px] flex-col gap-2">
-          {conteudo.destaque_etiqueta && <span className="text-xs font-bold tracking-[0.16em] text-deep uppercase">{conteudo.destaque_etiqueta}</span>}
+          {conteudo.highlight_label && <span className="text-xs font-bold tracking-[0.16em] text-deep uppercase">{conteudo.highlight_label}</span>}
           <h2 className={`text-2xl leading-tight not-italic sm:text-3xl ${fonte}`}>
-            <TituloLoja texto={conteudo.destaque_titulo} />
+            <TituloLoja texto={conteudo.highlight_title} />
           </h2>
         </div>
         <a href={`/${loja.slug}#novidades`} className="btn-primario relative">
-          {conteudo.destaque_botao}
+          {conteudo.highlight_button}
         </a>
       </div>
     </section>
@@ -121,18 +121,18 @@ function SecaoDestaque({ loja, conteudo, fonte }: Base) {
 }
 
 function SecaoVantagens({ conteudo }: Base) {
-  if (conteudo.vantagens.length === 0) return null;
+  if (conteudo.benefits.length === 0) return null;
   return (
     <section aria-label="Vantagens" className="mx-auto max-w-[1240px] px-3 sm:px-6">
       <ul className="grid grid-cols-2 gap-2 sm:grid-cols-[repeat(auto-fit,minmax(220px,1fr))] sm:gap-3">
-        {conteudo.vantagens.map((v) => (
-          <li key={v.titulo} className="flex items-center gap-3 rounded-xl bg-white px-3.5 py-3">
+        {conteudo.benefits.map((v) => (
+          <li key={v.title} className="flex items-center gap-3 rounded-xl bg-white px-3.5 py-3">
             <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-soft text-deep">
               <IconeCaixa tamanho={18} />
             </span>
             <span className="flex min-w-0 flex-col">
-              <strong className="text-[13px] leading-tight sm:text-sm">{v.titulo}</strong>
-              {v.texto && <span className="hidden text-xs text-muted sm:block">{v.texto}</span>}
+              <strong className="text-[13px] leading-tight sm:text-sm">{v.title}</strong>
+              {v.text && <span className="hidden text-xs text-muted sm:block">{v.text}</span>}
             </span>
           </li>
         ))}
@@ -141,20 +141,20 @@ function SecaoVantagens({ conteudo }: Base) {
   );
 }
 
-function CardProduto({ p, novo }: { p: Produto; novo: boolean }) {
-  const disponiveis = ordenarTamanhos((p.variantes ?? []).filter((v) => v.estoque > 0));
-  const estoque = disponiveis.reduce((a, v) => a + v.estoque, 0);
+function CardProduto({ p, novo }: { p: Product; novo: boolean }) {
+  const disponiveis = ordenarTamanhos((p.product_variants ?? []).filter((v) => v.stock > 0));
+  const estoque = disponiveis.reduce((a, v) => a + v.stock, 0);
   return (
     <>
       <div className="relative">
-        <FotoPeca foto={miniatura(p.fotos[0])} categoria={p.categoria} alt={p.nome} className="aspect-square w-full" fundo="bg-soft" tamanhoIlustracao={72} />
+        <FotoPeca foto={miniatura(p.photos[0])} categoria={p.category} alt={p.name} className="aspect-square w-full" fundo="bg-soft" tamanhoIlustracao={72} />
         {novo && <span className="absolute top-2 left-2 rounded-md bg-deep px-2 py-0.5 text-[11px] font-bold text-white">Novo</span>}
       </div>
       <div className="flex flex-1 flex-col gap-1 p-2.5 sm:p-3">
-        <span className="line-clamp-2 min-h-[2.5em] text-[13px] leading-[1.25] sm:text-sm">{p.nome}</span>
-        <span className="text-lg leading-tight font-bold text-ink sm:text-xl">{brl(p.preco)}</span>
+        <span className="line-clamp-2 min-h-[2.5em] text-[13px] leading-[1.25] sm:text-sm">{p.name}</span>
+        <span className="text-lg leading-tight font-bold text-ink sm:text-xl">{brl(p.price)}</span>
         <span className="mt-auto flex flex-wrap items-center gap-x-2 text-[11px] text-muted sm:text-xs">
-          <span className="truncate">Tam. {disponiveis.map((v) => v.tamanho).join(" · ")}</span>
+          <span className="truncate">Tam. {disponiveis.map((v) => v.size).join(" · ")}</span>
           {estoque === 1 && <span className="font-semibold text-deep">Última unidade</span>}
         </span>
       </div>
@@ -162,7 +162,7 @@ function CardProduto({ p, novo }: { p: Produto; novo: boolean }) {
   );
 }
 
-type ItemResumo = { id: string; categoria: string; criado_em?: string | null };
+type ItemResumo = { id: string; category: string; created_at?: string | null };
 
 function ItemPagina({ url, children, rotulo }: { url: string | null; children: React.ReactNode; rotulo?: string }) {
   const classe = "flex h-10 min-w-10 items-center justify-center rounded-full bg-white px-3 text-sm font-semibold";
@@ -221,13 +221,13 @@ function SecaoNovidades({
   categoria,
   busca,
   linkProduto,
-}: Base & { produtos: Produto[]; resumo: ItemResumo[]; total: number; pagina: number; categoria: string | null; busca: string; linkProduto: boolean }) {
+}: Base & { produtos: Product[]; resumo: ItemResumo[]; total: number; pagina: number; categoria: string | null; busca: string; linkProduto: boolean }) {
   const todos = resumo;
-  const categoriasComPecas = CATEGORIAS.filter((c) => todos.some((p) => p.categoria === c.id));
+  const categoriasComPecas = CATEGORIES.filter((c) => todos.some((p) => p.category === c.id));
   const paginas = Math.max(1, Math.ceil(total / POR_PAGINA));
   // "Novo": chegou até 7 dias antes da peça mais recente (só marca se nem todas forem novas)
-  const semanaPassada = Date.parse(todos[0]?.criado_em ?? "") - 7 * 86_400_000;
-  const ehNovo = (p: { criado_em?: string | null }) => Date.parse(p.criado_em ?? "") >= semanaPassada;
+  const semanaPassada = Date.parse(todos[0]?.created_at ?? "") - 7 * 86_400_000;
+  const ehNovo = (p: { created_at?: string | null }) => Date.parse(p.created_at ?? "") >= semanaPassada;
   const marcarNovos = todos.some((p) => !ehNovo(p));
   const href = (cat: string | null, pag = 1, comBusca = true) => {
     const q = new URLSearchParams({
@@ -241,7 +241,7 @@ function SecaoNovidades({
     <section id="novidades" className="mx-auto flex max-w-[1240px] scroll-mt-4 flex-col gap-3 px-3 sm:gap-4 sm:px-6">
       <div className="flex flex-wrap items-center justify-between gap-3 px-1">
         <h2 className={`text-2xl not-italic sm:text-3xl ${fonte}`}>
-          <TituloLoja texto={conteudo.novidades_titulo} />
+          <TituloLoja texto={conteudo.new_arrivals_title} />
         </h2>
         {linkProduto ? (
           <form action={`/${loja.slug}#novidades`} role="search" className="relative w-full sm:w-80">
@@ -338,7 +338,7 @@ function SecaoNovidades({
 }
 
 function SecaoSobre({ loja, conteudo, fonte }: Base) {
-  if (!conteudo.sobre_texto) return null;
+  if (!conteudo.about_text) return null;
   return (
     <section className="mx-auto max-w-[1240px] px-3 sm:px-6">
       <div className="flex flex-wrap items-center gap-8 rounded-2xl bg-white p-6 sm:p-10">
@@ -347,14 +347,14 @@ function SecaoSobre({ loja, conteudo, fonte }: Base) {
           <img src={loja.logo_url} alt="" className="size-32 shrink-0 rounded-full object-cover" />
         ) : (
           <span className={`flex size-32 shrink-0 items-center justify-center rounded-full bg-soft text-5xl text-deep ${fonte}`}>
-            {loja.nome.trim()[0]?.toUpperCase()}
+            {loja.name.trim()[0]?.toUpperCase()}
           </span>
         )}
         <div className="flex min-w-0 flex-[1_1_320px] flex-col gap-3">
           <h2 className={`text-3xl not-italic sm:text-4xl ${fonte}`}>
-            <TituloLoja texto={conteudo.sobre_titulo} />
+            <TituloLoja texto={conteudo.about_title} />
           </h2>
-          <p className="leading-relaxed whitespace-pre-line text-muted">{conteudo.sobre_texto}</p>
+          <p className="leading-relaxed whitespace-pre-line text-muted">{conteudo.about_text}</p>
         </div>
       </div>
     </section>
@@ -367,7 +367,7 @@ function SecaoContato({ conteudo, fonte, whats }: Base) {
     <section className="mx-auto max-w-[1240px] px-3 sm:px-6">
       <div className="flex flex-wrap items-center justify-between gap-6 rounded-2xl bg-deep p-7 text-white sm:p-10">
         <p className={`flex-[1_1_380px] text-2xl leading-tight not-italic sm:text-3xl ${fonte}`}>
-          <TituloLoja texto={conteudo.contato_texto} classeDestaque="italic" />
+          <TituloLoja texto={conteudo.contact_text} classeDestaque="italic" />
         </p>
         <a href={whats} target="_blank" rel="noopener" className="btn h-14 bg-white px-7 text-base text-deep">
           <IconeChat /> Chamar no WhatsApp
@@ -380,7 +380,7 @@ function SecaoContato({ conteudo, fonte, whats }: Base) {
 /** Desenha as seções visíveis, na ordem escolhida pela loja. */
 export function SecoesDaVitrine(
   props: Base & {
-    produtos: Produto[];
+    produtos: Product[];
     resumo: ItemResumo[];
     total?: number;
     pagina?: number;
@@ -389,23 +389,23 @@ export function SecoesDaVitrine(
     linkProduto?: boolean;
   },
 ) {
-  const mapa: Record<SecaoId, React.ReactNode> = {
-    destaque: <SecaoDestaque {...props} />,
-    vantagens: <SecaoVantagens {...props} />,
-    novidades: <SecaoNovidades
+  const mapa: Record<SectionId, React.ReactNode> = {
+    highlight: <SecaoDestaque {...props} />,
+    benefits: <SecaoVantagens {...props} />,
+    new_arrivals: <SecaoNovidades
         {...props}
         total={props.total ?? props.produtos.length}
         pagina={props.pagina ?? 1}
         busca={props.busca ?? ""}
         linkProduto={props.linkProduto ?? true}
       />,
-    sobre: <SecaoSobre {...props} />,
-    contato: <SecaoContato {...props} />,
+    about: <SecaoSobre {...props} />,
+    contact: <SecaoContato {...props} />,
   };
   return (
     <div className="flex flex-col gap-5 sm:gap-8">
-      {props.conteudo.secoes
-        .filter((s) => s.visivel)
+      {props.conteudo.sections
+        .filter((s) => s.visible)
         .map((s) => (
           <div key={s.id}>{mapa[s.id]}</div>
         ))}
@@ -413,7 +413,7 @@ export function SecoesDaVitrine(
   );
 }
 
-export function RedesSociais({ loja }: { loja: Pick<Loja, "instagram" | "tiktok"> }) {
+export function RedesSociais({ loja }: { loja: Pick<Store, "instagram" | "tiktok"> }) {
   if (!loja.instagram && !loja.tiktok) return null;
   return (
     <span className="flex flex-wrap gap-4">

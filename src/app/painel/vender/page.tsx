@@ -24,7 +24,7 @@ export default async function VenderPage() {
         </p>
       )}
       <CaixaVenda
-        sacolas={sacolas.map((s) => ({ nome: nomeDaSacola(s), devolverAte: s.devolver_ate }))}
+        sacolas={sacolas.map((s) => ({ nome: nomeDaSacola(s), devolverAte: s.return_by }))}
         hoje={hojeBrasil()}
       />
     </>

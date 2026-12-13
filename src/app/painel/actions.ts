@@ -11,12 +11,11 @@ import * as evo from "@/lib/evolution";
 export type Estado = { erro?: string; ok?: string } | undefined;
 
 function erroAmigavel(msg: string) {
-  if (/variantes_loja_id_codigo_barras_key|duplicate key/i.test(msg))
+  if (/product_variants_store_id_barcode_key|duplicate key/i.test(msg))
     return "Esse código de barras já está cadastrado em outra peça.";
   if (/Sem estoque/i.test(msg)) return msg.replace(/^.*Sem estoque/, "Sem estoque");
-  if (/sacolas_uma_aberta_por_empresa/i.test(msg)) return "Essa empresa já tem uma sacola aberta. Feche a atual antes de abrir outra dela.";
-  if (/sacolas_uma_aberta/i.test(msg)) return "O banco ainda só aceita uma sacola aberta por vez. Falta rodar o ajuste do README (Várias empresas).";
-  if (/fornecedoras_loja_id_nome_key/i.test(msg)) return "Você já tem uma empresa com esse nome.";
+  if (/consignments_one_open_per_supplier/i.test(msg)) return "Essa empresa já tem uma sacola aberta. Feche a atual antes de abrir outra dela.";
+  if (/suppliers_store_id_name_key/i.test(msg)) return "Você já tem uma empresa com esse nome.";
   if (/de outra loja/i.test(msg)) return "Essa sacola ou empresa não é da sua loja.";
   if (/Caderninho: informe o nome/i.test(msg)) return "No caderninho, informe o nome de quem vai pagar.";
   if (/WhatsApp da cliente inválido/i.test(msg)) return "WhatsApp da cliente inválido: use DDD + número, ex.: (42) 99999-0000.";
@@ -48,15 +47,16 @@ export async function finalizarVenda(entrada: z.input<typeof vendaSchema>) {
   }
 
   const caderninho = d.forma === "caderninho";
-  const { data, error } = await supabase.rpc("finalizar_venda", {
-    p_itens: d.itens,
-    p_forma: d.forma,
-    p_parcelas: caderninho ? d.parcelas : 1,
-    p_cliente_nome: d.clienteNome?.trim() || null,
-    p_cliente_whatsapp: caderninho ? d.clienteWhatsapp?.trim() || null : null,
-    p_primeiro_venc: caderninho && d.vencimento === "data" ? d.primeiroVencimento ?? null : null,
-    p_venc_pela_sacola: caderninho && d.vencimento === "sacola",
-    p_cobrar_auto: d.cobrarAuto,
+  const metodo = { pix: "pix", cartao: "card", dinheiro: "cash", caderninho: "tab" } as const;
+  const { data, error } = await supabase.rpc("finalize_sale", {
+    p_items: d.itens.map((i) => ({ variant_id: i.variante_id, quantity: i.quantidade })),
+    p_method: metodo[d.forma],
+    p_installments: caderninho ? d.parcelas : 1,
+    p_customer_name: d.clienteNome?.trim() || undefined,
+    p_customer_whatsapp: caderninho ? d.clienteWhatsapp?.trim() || undefined : undefined,
+    p_first_due_on: caderninho && d.vencimento === "data" ? d.primeiroVencimento : undefined,
+    p_due_by_consignment: caderninho && d.vencimento === "sacola",
+    p_auto_reminders: d.cobrarAuto,
   });
   if (error) return { erro: erroAmigavel(error.message) };
   updateTag(tagProdutos(loja.id)); // estoque mudou: a vitrine atualiza
@@ -70,24 +70,25 @@ export async function buscarPorCodigo(codigo: string) {
   const limpo = codigo.trim();
   if (!limpo) return null;
   const { data } = await supabase
-    .from("variantes")
-    .select("id, tamanho, estoque, codigo_barras, produtos!inner(id, nome, preco, categoria, fotos, sacola_id, sacolas(percentual_lucro, devolver_ate, status))")
-    .eq("loja_id", loja.id)
-    .eq("codigo_barras", limpo)
+    .from("product_variants")
+    .select("id, size, stock, barcode, products!inner(id, name, price, category, photos, consignment_id, consignments(profit_percent, return_by, status))")
+    .eq("store_id", loja.id)
+    .eq("barcode", limpo)
     .maybeSingle();
   if (!data) return null;
-  const p = Array.isArray(data.produtos) ? data.produtos[0] : data.produtos;
+  const p = data.products;
+  const c = p.consignments;
   return {
-    variante_id: data.id as string,
-    tamanho: data.tamanho as string,
-    estoque: data.estoque as number,
-    codigo: data.codigo_barras as string,
-    nome: p.nome as string,
-    preco: Number(p.preco),
-    categoria: p.categoria as string,
-    foto: (p.fotos as string[])[0] ?? null,
-    percentual: Number((Array.isArray(p.sacolas) ? p.sacolas[0] : p.sacolas)?.percentual_lucro ?? 0),
-    devolverAte: ((s) => (s?.status === "aberta" ? (s.devolver_ate as string) : null))(Array.isArray(p.sacolas) ? p.sacolas[0] : p.sacolas),
+    variante_id: data.id,
+    tamanho: data.size,
+    estoque: data.stock,
+    codigo: data.barcode as string,
+    nome: p.name,
+    preco: Number(p.price),
+    categoria: p.category,
+    foto: p.photos[0] ?? null,
+    percentual: Number(c?.profit_percent ?? 0),
+    devolverAte: c?.status === "open" ? c.return_by : null,
   };
 }
 
@@ -95,13 +96,13 @@ export async function buscarPorCodigo(codigo: string) {
 
 export async function receberParcela(parcelaId: string) {
   const { supabase, loja } = await getMinhaLoja();
-  await supabase.from("parcelas").update({ pago_em: new Date().toISOString() }).eq("id", parcelaId).eq("loja_id", loja.id);
+  await supabase.from("installments").update({ paid_at: new Date().toISOString() }).eq("id", parcelaId).eq("store_id", loja.id);
   revalidatePath("/painel", "layout");
 }
 
 export async function desfazerRecebimento(parcelaId: string) {
   const { supabase, loja } = await getMinhaLoja();
-  await supabase.from("parcelas").update({ pago_em: null }).eq("id", parcelaId).eq("loja_id", loja.id);
+  await supabase.from("installments").update({ paid_at: null }).eq("id", parcelaId).eq("store_id", loja.id);
   revalidatePath("/painel", "layout");
 }
 
@@ -109,10 +110,10 @@ export async function mudarVencimento(parcelaId: string, novaData: string) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(novaData)) return { erro: "Data inválida." };
   const { supabase, loja } = await getMinhaLoja();
   const { error } = await supabase
-    .from("parcelas")
-    .update({ vence_em: novaData, lembretes_atraso: 0, ultimo_lembrete_em: null })
+    .from("installments")
+    .update({ due_on: novaData, overdue_reminders_sent: 0, last_reminder_on: null })
     .eq("id", parcelaId)
-    .eq("loja_id", loja.id);
+    .eq("store_id", loja.id);
   if (error) return { erro: "Não deu para mudar a data." };
   revalidatePath("/painel", "layout");
   return { ok: true as const };
@@ -120,43 +121,43 @@ export async function mudarVencimento(parcelaId: string, novaData: string) {
 
 export async function ligarCobrancaDaVenda(vendaId: string, ligar: boolean) {
   const { supabase, loja } = await getMinhaLoja();
-  await supabase.from("vendas").update({ cobranca_automatica: ligar }).eq("id", vendaId).eq("loja_id", loja.id);
+  await supabase.from("sales").update({ auto_reminders: ligar }).eq("id", vendaId).eq("store_id", loja.id);
   revalidatePath("/painel/caderninho");
 }
 
 /** Envia a cobrança agora pelo WhatsApp conectado (Evolution API). */
 export async function cobrarAgora(parcelaId: string) {
   const { supabase, loja } = await getMinhaLoja();
-  if (!evo.evolutionConfigurada || !loja.wa_instancia) {
+  if (!evo.evolutionConfigurada || !loja.wa_instance) {
     return { erro: "Conecte o WhatsApp em Divulgar para enviar daqui. Enquanto isso, use o botão “Abrir no WhatsApp”." };
   }
   const { data } = await supabase
-    .from("parcelas")
-    .select("id, numero, total_parcelas, valor, vence_em, pago_em, lembretes, vendas(cliente_nome, cliente_whatsapp)")
+    .from("installments")
+    .select("id, number, total_installments, amount, due_on, paid_at, reminders_sent, sales(customer_name, customer_whatsapp)")
     .eq("id", parcelaId)
-    .eq("loja_id", loja.id)
+    .eq("store_id", loja.id)
     .maybeSingle();
-  if (!data || data.pago_em) return { erro: "Parcela não encontrada ou já paga." };
-  const venda = (Array.isArray(data.vendas) ? data.vendas[0] : data.vendas) as { cliente_nome: string | null; cliente_whatsapp: string | null } | null;
-  if (!venda?.cliente_whatsapp) return { erro: "Essa venda não tem WhatsApp da cliente." };
+  if (!data || data.paid_at) return { erro: "Parcela não encontrada ou já paga." };
+  const venda = data.sales;
+  if (!venda?.customer_whatsapp) return { erro: "Essa venda não tem WhatsApp da cliente." };
 
-  const texto = montarMensagem(loja.cobranca_mensagem, {
-    nome: venda.cliente_nome,
-    loja: loja.nome,
-    numero: data.numero,
-    total: data.total_parcelas,
-    valor: Number(data.valor),
-    venceEm: data.vence_em,
-    chavePix: loja.chave_pix,
+  const texto = montarMensagem(loja.reminder_message, {
+    nome: venda.customer_name,
+    loja: loja.name,
+    numero: data.number,
+    total: data.total_installments,
+    valor: Number(data.amount),
+    venceEm: data.due_on,
+    chavePix: loja.pix_key,
   });
   try {
-    await evo.enviarTexto(loja.wa_instancia, venda.cliente_whatsapp, texto);
+    await evo.enviarTexto(loja.wa_instance, venda.customer_whatsapp, texto);
   } catch {
     return { erro: "O WhatsApp não respondeu. Confira a conexão em Divulgar." };
   }
   await supabase
-    .from("parcelas")
-    .update({ ultimo_lembrete_em: hojeBrasil(), lembretes: (data.lembretes ?? 0) + 1 })
+    .from("installments")
+    .update({ last_reminder_on: hojeBrasil(), reminders_sent: (data.reminders_sent ?? 0) + 1 })
     .eq("id", parcelaId);
   revalidatePath("/painel/caderninho");
   return { ok: "Cobrança enviada no WhatsApp." };
@@ -177,8 +178,15 @@ export async function salvarCobranca(_: Estado, form: FormData): Promise<Estado>
   if (!parsed.success) return { erro: "Confira os campos da cobrança." };
   const d = parsed.data;
   const { error } = await supabase
-    .from("lojas")
-    .update({ ...d, cobranca_mensagem: d.cobranca_mensagem || null, chave_pix: d.chave_pix || null })
+    .from("stores")
+    .update({
+      reminders_enabled: d.cobranca_ativa,
+      reminder_days_before: d.cobranca_dias_antes,
+      reminder_repeat_days: d.cobranca_repetir_dias,
+      reminder_max_overdue: d.cobranca_max_atraso,
+      reminder_message: d.cobranca_mensagem || null,
+      pix_key: d.chave_pix || null,
+    })
     .eq("id", loja.id);
   if (error) return { erro: "Não deu para salvar." };
   revalidatePath("/painel/caderninho");
@@ -197,7 +205,7 @@ const varianteSchema = z.object({
 const produtoSchema = z.object({
   id: z.string().optional(),
   nome: z.string().trim().min(2, "Dê um nome para a peça."),
-  categoria: z.enum(["conjuntos", "sutias", "calcinhas", "bodies", "camisolas", "outros"]),
+  categoria: z.enum(["sets", "bras", "panties", "bodysuits", "nightgowns", "other"]),
   preco: z
     .string()
     .transform((v) => Number(v.replace(/\./g, "").replace(",", ".")))
@@ -238,13 +246,13 @@ export async function salvarProduto(_: Estado, form: FormData): Promise<Estado> 
   if (new Set(codigos).size !== codigos.length) return { erro: "Há códigos de barras repetidos entre os tamanhos." };
 
   const dadosProduto = {
-    nome: d.nome,
-    categoria: d.categoria,
-    preco: d.preco,
-    cor: d.cor ?? null,
-    descricao: d.descricao ?? null,
-    visivel: d.visivel,
-    fotos: d.fotos,
+    name: d.nome,
+    category: d.categoria,
+    price: d.preco,
+    color: d.cor ?? null,
+    description: d.descricao ?? null,
+    visible: d.visivel,
+    photos: d.fotos,
   };
 
   // Sacola da peça: a escolhida (se for uma sacola aberta da loja) ou a primeira aberta
@@ -254,16 +262,16 @@ export async function salvarProduto(_: Estado, form: FormData): Promise<Estado> 
   let produtoId = d.id;
   if (produtoId) {
     const { error } = await supabase
-      .from("produtos")
-      .update({ ...dadosProduto, ...(sacolaEscolhida ? { sacola_id: sacolaEscolhida } : {}) })
+      .from("products")
+      .update({ ...dadosProduto, ...(sacolaEscolhida ? { consignment_id: sacolaEscolhida } : {}) })
       .eq("id", produtoId)
-      .eq("loja_id", loja.id);
+      .eq("store_id", loja.id);
     if (error) return { erro: erroAmigavel(error.message) };
   } else {
     if (abertas.length > 1 && !sacolaEscolhida) return { erro: "Escolha de qual sacola é esta peça." };
     const { data, error } = await supabase
-      .from("produtos")
-      .insert({ ...dadosProduto, loja_id: loja.id, sacola_id: sacolaEscolhida ?? abertas[0]?.id ?? null })
+      .from("products")
+      .insert({ ...dadosProduto, store_id: loja.id, consignment_id: sacolaEscolhida ?? abertas[0]?.id ?? null })
       .select("id")
       .single();
     if (error) return { erro: erroAmigavel(error.message) };
@@ -271,46 +279,46 @@ export async function salvarProduto(_: Estado, form: FormData): Promise<Estado> 
   }
 
   // Variantes: atualiza as existentes, cria as novas, remove (ou zera) as retiradas
-  const { data: atuais } = await supabase.from("variantes").select("id, vendidos").eq("produto_id", produtoId);
+  const { data: atuais } = await supabase.from("product_variants").select("id, sold").eq("product_id", produtoId);
   const manter = new Set(d.variantes.map((v) => v.id).filter(Boolean));
   for (const a of atuais ?? []) {
     if (manter.has(a.id)) continue;
-    if (a.vendidos > 0) await supabase.from("variantes").update({ estoque: 0 }).eq("id", a.id);
-    else await supabase.from("variantes").delete().eq("id", a.id);
+    if (a.sold > 0) await supabase.from("product_variants").update({ stock: 0 }).eq("id", a.id);
+    else await supabase.from("product_variants").delete().eq("id", a.id);
   }
   for (const v of d.variantes) {
     const linha = {
-      tamanho: v.tamanho,
-      codigo_barras: v.codigo_barras || null,
-      estoque: v.estoque,
+      size: v.tamanho,
+      barcode: v.codigo_barras || null,
+      stock: v.estoque,
     };
     const { error } = v.id
-      ? await supabase.from("variantes").update(linha).eq("id", v.id).eq("loja_id", loja.id)
-      : await supabase.from("variantes").insert({ ...linha, produto_id: produtoId, loja_id: loja.id });
+      ? await supabase.from("product_variants").update(linha).eq("id", v.id).eq("store_id", loja.id)
+      : await supabase.from("product_variants").insert({ ...linha, product_id: produtoId, store_id: loja.id });
     if (error) return { erro: erroAmigavel(error.message) };
   }
 
   updateTag(tagProdutos(loja.id));
   revalidatePath("/painel", "layout");
   revalidatePath(`/${loja.slug}`, "layout");
-  const { data: salvo } = await supabase.from("produtos").select("sacola_id").eq("id", produtoId).maybeSingle();
-  redirect(`/painel/sacola?salvo=1${salvo?.sacola_id ? `&sacola=${salvo.sacola_id}` : ""}`);
+  const { data: salvo } = await supabase.from("products").select("consignment_id").eq("id", produtoId).maybeSingle();
+  redirect(`/painel/sacola?salvo=1${salvo?.consignment_id ? `&sacola=${salvo.consignment_id}` : ""}`);
 }
 
 export async function excluirProduto(produtoId: string) {
   const { supabase, loja } = await getMinhaLoja();
   const { data: vendidas } = await supabase
-    .from("variantes")
-    .select("vendidos")
-    .eq("produto_id", produtoId)
-    .gt("vendidos", 0)
+    .from("product_variants")
+    .select("sold")
+    .eq("product_id", produtoId)
+    .gt("sold", 0)
     .limit(1);
   if (vendidas && vendidas.length) {
     // Já teve venda: só esconde, para manter o histórico
-    await supabase.from("produtos").update({ visivel: false }).eq("id", produtoId).eq("loja_id", loja.id);
-    await supabase.from("variantes").update({ estoque: 0 }).eq("produto_id", produtoId);
+    await supabase.from("products").update({ visible: false }).eq("id", produtoId).eq("store_id", loja.id);
+    await supabase.from("product_variants").update({ stock: 0 }).eq("product_id", produtoId);
   } else {
-    await supabase.from("produtos").delete().eq("id", produtoId).eq("loja_id", loja.id);
+    await supabase.from("products").delete().eq("id", produtoId).eq("store_id", loja.id);
   }
   updateTag(tagProdutos(loja.id));
   revalidatePath("/painel", "layout");
@@ -322,14 +330,14 @@ export async function excluirProduto(produtoId: string) {
 export async function fecharSacola(sacolaId: string) {
   const { supabase, loja } = await getMinhaLoja();
   await supabase
-    .from("sacolas")
-    .update({ status: "fechada", fechada_em: new Date().toISOString() })
+    .from("consignments")
+    .update({ status: "closed", closed_at: new Date().toISOString() })
     .eq("id", sacolaId)
-    .eq("loja_id", loja.id);
+    .eq("store_id", loja.id);
   // Peças que voltam para a revendedora saem da vitrine
-  const { data: prods } = await supabase.from("produtos").select("id").eq("sacola_id", sacolaId);
-  const ids = ((prods ?? []) as { id: string }[]).map((p) => p.id);
-  if (ids.length) await supabase.from("produtos").update({ visivel: false }).in("id", ids);
+  const { data: prods } = await supabase.from("products").select("id").eq("consignment_id", sacolaId);
+  const ids = (prods ?? []).map((p) => p.id);
+  if (ids.length) await supabase.from("products").update({ visible: false }).in("id", ids);
   updateTag(tagProdutos(loja.id));
   revalidatePath("/painel", "layout");
   redirect(`/painel/sacola/acerto/${sacolaId}`);
@@ -355,8 +363,8 @@ export async function abrirSacola(_: Estado, form: FormData): Promise<Estado> {
   if (!fornecedoraId || fornecedoraId === "nova") {
     if (d.nova_empresa.length < 2) return { erro: "Diga o nome da empresa dessa sacola." };
     const { data, error } = await supabase
-      .from("fornecedoras")
-      .insert({ loja_id: loja.id, nome: d.nova_empresa, percentual_lucro: d.percentual_lucro, prazo_dias: d.dias })
+      .from("suppliers")
+      .insert({ store_id: loja.id, name: d.nova_empresa, profit_percent: d.percentual_lucro, term_days: d.dias })
       .select("id")
       .single();
     if (error) return { erro: erroAmigavel(error.message) };
@@ -366,14 +374,14 @@ export async function abrirSacola(_: Estado, form: FormData): Promise<Estado> {
   const devolver = new Date(d.recebida_em + "T12:00:00");
   devolver.setDate(devolver.getDate() + d.dias);
   const { data: nova, error } = await supabase
-    .from("sacolas")
+    .from("consignments")
     .insert({
-      loja_id: loja.id,
-      fornecedora_id: fornecedoraId,
-      nome: d.nome,
-      recebida_em: d.recebida_em,
-      devolver_ate: devolver.toISOString().slice(0, 10),
-      percentual_lucro: d.percentual_lucro,
+      store_id: loja.id,
+      supplier_id: fornecedoraId,
+      name: d.nome,
+      received_on: d.recebida_em,
+      return_by: devolver.toISOString().slice(0, 10),
+      profit_percent: d.percentual_lucro,
     })
     .select("id")
     .single();
@@ -393,8 +401,12 @@ export async function salvarEmpresa(_: Estado, form: FormData): Promise<Estado> 
   const { supabase, loja } = await getMinhaLoja();
   const parsed = empresaSchema.safeParse(Object.fromEntries(form));
   if (!parsed.success) return { erro: parsed.error.issues[0]?.message ?? "Confira os dados." };
-  const { id, ...dados } = parsed.data;
-  const { error } = await supabase.from("fornecedoras").update(dados).eq("id", id).eq("loja_id", loja.id);
+  const { id, nome, percentual_lucro, prazo_dias } = parsed.data;
+  const { error } = await supabase
+    .from("suppliers")
+    .update({ name: nome, profit_percent: percentual_lucro, term_days: prazo_dias })
+    .eq("id", id)
+    .eq("store_id", loja.id);
   if (error) return { erro: erroAmigavel(error.message) };
   revalidatePath("/painel", "layout");
   return { ok: "Empresa salva." };
@@ -415,30 +427,30 @@ const lojaSchema = z.object({
   nome: z.string().trim().min(2, "Dê um nome para a loja.").max(60),
   cidade: z.string().trim().max(60).optional(),
   whatsapp: z.string().transform((v) => v.replace(/\D/g, "")).refine((v) => v.length >= 10 && v.length <= 13, "WhatsApp inválido."),
-  tema: z.enum(["rosa", "lilas", "pessego", "salvia"]),
+  tema: z.enum(["rose", "lilac", "peach", "sage"]),
   cor_personalizada: z.union([z.string().regex(/^#[0-9a-fA-F]{6}$/), z.literal("")]).optional().default(""),
-  fonte: z.enum(["elegante", "romantica", "moderna"]),
-  formato: z.enum(["arco", "suave", "reto"]),
+  fonte: z.enum(["elegant", "romantic", "modern"]),
+  formato: z.enum(["arch", "soft", "square"]),
   logo_url: z.union([z.url(), z.literal("")]).optional(),
   capa_url: z.union([z.url(), z.literal("")]).optional(),
-  aviso_topo: textoOpcional(140),
-  destaque_etiqueta: textoOpcional(40),
-  destaque_titulo: textoOpcional(90),
-  destaque_texto: textoOpcional(240),
-  destaque_botao: textoOpcional(30),
-  novidades_titulo: textoOpcional(60),
-  sobre_titulo: textoOpcional(60),
-  sobre_texto: textoOpcional(1200),
-  contato_texto: textoOpcional(160),
+  top_notice: textoOpcional(140),
+  highlight_label: textoOpcional(40),
+  highlight_title: textoOpcional(90),
+  highlight_text: textoOpcional(240),
+  highlight_button: textoOpcional(30),
+  new_arrivals_title: textoOpcional(60),
+  about_title: textoOpcional(60),
+  about_text: textoOpcional(1200),
+  contact_text: textoOpcional(160),
   instagram: usuarioRede,
   tiktok: usuarioRede,
 });
 
 const secoesSchema = z
-  .array(z.object({ id: z.enum(["destaque", "vantagens", "novidades", "sobre", "contato"]), visivel: z.boolean() }))
+  .array(z.object({ id: z.enum(["highlight", "benefits", "new_arrivals", "about", "contact"]), visible: z.boolean() }))
   .max(10);
 const vantagensSchema = z
-  .array(z.object({ titulo: z.string().trim().max(40), texto: z.string().trim().max(80) }))
+  .array(z.object({ title: z.string().trim().max(40), text: z.string().trim().max(80) }))
   .max(4);
 
 export async function salvarLoja(_: Estado, form: FormData): Promise<Estado> {
@@ -449,7 +461,7 @@ export async function salvarLoja(_: Estado, form: FormData): Promise<Estado> {
   let vantagens: z.infer<typeof vantagensSchema>;
   try {
     secoes = secoesSchema.parse(JSON.parse(String(form.get("secoes") ?? "[]")));
-    vantagens = vantagensSchema.parse(JSON.parse(String(form.get("vantagens") ?? "[]"))).filter((v) => v.titulo);
+    vantagens = vantagensSchema.parse(JSON.parse(String(form.get("vantagens") ?? "[]"))).filter((v) => v.title);
   } catch {
     return { erro: "Confira as seções e as vantagens." };
   }
@@ -457,31 +469,31 @@ export async function salvarLoja(_: Estado, form: FormData): Promise<Estado> {
   const whatsapp = d.whatsapp.startsWith("55") && d.whatsapp.length >= 12 ? d.whatsapp : `55${d.whatsapp}`;
   const ouNulo = (v: string | undefined) => (v && v.trim() ? v.trim() : null);
   const { error } = await supabase
-    .from("lojas")
+    .from("stores")
     .update({
-      nome: d.nome,
-      cidade: ouNulo(d.cidade),
+      name: d.nome,
+      city: ouNulo(d.cidade),
       whatsapp,
-      tema: d.tema,
-      cor_personalizada: ouNulo(d.cor_personalizada),
-      fonte: d.fonte,
-      formato: d.formato,
+      theme: d.tema,
+      custom_color: ouNulo(d.cor_personalizada),
+      font: d.fonte,
+      photo_shape: d.formato,
       logo_url: ouNulo(d.logo_url),
-      capa_url: ouNulo(d.capa_url),
+      cover_url: ouNulo(d.capa_url),
       // aviso do topo vazio = sem faixa (string vazia é diferente de "usar o padrão")
-      aviso_topo: d.aviso_topo,
-      destaque_etiqueta: ouNulo(d.destaque_etiqueta),
-      destaque_titulo: ouNulo(d.destaque_titulo),
-      destaque_texto: ouNulo(d.destaque_texto),
-      destaque_botao: ouNulo(d.destaque_botao),
-      novidades_titulo: ouNulo(d.novidades_titulo),
-      sobre_titulo: ouNulo(d.sobre_titulo),
-      sobre_texto: ouNulo(d.sobre_texto),
-      contato_texto: ouNulo(d.contato_texto),
+      top_notice: d.top_notice,
+      highlight_label: ouNulo(d.highlight_label),
+      highlight_title: ouNulo(d.highlight_title),
+      highlight_text: ouNulo(d.highlight_text),
+      highlight_button: ouNulo(d.highlight_button),
+      new_arrivals_title: ouNulo(d.new_arrivals_title),
+      about_title: ouNulo(d.about_title),
+      about_text: ouNulo(d.about_text),
+      contact_text: ouNulo(d.contact_text),
       instagram: ouNulo(d.instagram),
       tiktok: ouNulo(d.tiktok),
-      secoes,
-      vantagens,
+      sections: secoes,
+      benefits: vantagens,
     })
     .eq("id", loja.id);
   if (error) return { erro: erroAmigavel(error.message) };
