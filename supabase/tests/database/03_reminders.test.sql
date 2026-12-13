@@ -11,13 +11,13 @@ on conflict (key) do update set value = excluded.value;
 
 insert into auth.users (id, instance_id, aud, role, email, raw_user_meta_data, created_at, updated_at)
 values ('22222222-2222-2222-2222-222222222222', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated',
-        'ana@example.com', '{"store_name":"Boutique Rosé","store_slug":"boutique-rose"}', now(), now());
+        'ana@example.com', '{"store_name":"Loja da Ana","store_slug":"loja-da-ana"}', now(), now());
 update stores set wa_instance = 'inst-rose', reminder_days_before = 2, reminder_repeat_days = 3,
                   reminder_max_overdue = 2, pix_key = 'ana@pix'
- where slug = 'boutique-rose';
+ where slug = 'loja-da-ana';
 
 create temp table t as
-with st as (select id from stores where slug = 'boutique-rose'),
+with st as (select id from stores where slug = 'loja-da-ana'),
      s as (insert into sales (store_id, total, profit, payment_method, installments, paid,
                               customer_name, customer_whatsapp, auto_reminders)
            select id, 300, 0, 'tab', 4, false, 'Juliana', '5542999991111', true from st returning id)
@@ -39,9 +39,9 @@ select throws_ok($$ select record_reminder('', gen_random_uuid(), 'due') $$, '42
 select results_eq(
   $$ select number, kind, store_slug, wa_instance, pix_key, customer_whatsapp, amount
        from reminders_due_today('s3cret') order by number $$,
-  $$ values (1, 'overdue'::text, 'boutique-rose'::text, 'inst-rose'::text, 'ana@pix'::text, '5542999991111'::text, 75.00::numeric),
-            (2, 'due', 'boutique-rose', 'inst-rose', 'ana@pix', '5542999991111', 75.00),
-            (3, 'before', 'boutique-rose', 'inst-rose', 'ana@pix', '5542999991111', 75.00) $$,
+  $$ values (1, 'overdue'::text, 'loja-da-ana'::text, 'inst-rose'::text, 'ana@pix'::text, '5542999991111'::text, 75.00::numeric),
+            (2, 'due', 'loja-da-ana', 'inst-rose', 'ana@pix', '5542999991111', 75.00),
+            (3, 'before', 'loja-da-ana', 'inst-rose', 'ana@pix', '5542999991111', 75.00) $$,
   'overdue, due today and 2 days before; not the one due in 10 days');
 
 select lives_ok(
@@ -67,7 +67,7 @@ select is(
   (select count(*)::int from reminders_due_today('s3cret') where number = 2), 0, 'paid installments get no reminder');
 reset role;
 
-update stores set reminders_enabled = false where slug = 'boutique-rose';
+update stores set reminders_enabled = false where slug = 'loja-da-ana';
 set local role anon;
 select is((select count(*)::int from reminders_due_today('s3cret')), 0, 'no reminders when the store turned them off');
 reset role;

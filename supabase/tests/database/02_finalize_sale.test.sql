@@ -7,10 +7,10 @@ select plan(18);
 
 insert into auth.users (id, instance_id, aud, role, email, raw_user_meta_data, created_at, updated_at)
 values ('11111111-1111-1111-1111-111111111111', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated',
-        'ana@example.com', '{"store_name":"Boutique Rosé","store_slug":"boutique-rose","profit_percent":"35"}', now(), now());
+        'ana@example.com', '{"store_name":"Loja da Ana","store_slug":"loja-da-ana","profit_percent":"35"}', now(), now());
 
 create temp table f as
-with st as (select id from stores where slug = 'boutique-rose'),
+with st as (select id from stores where slug = 'loja-da-ana'),
      c as (select id from consignments where store_id = (select id from st)),
      p1 as (insert into products (store_id, consignment_id, name, price)
             select (select id from st), (select id from c), 'Conjunto Renda', 100 returning id),
