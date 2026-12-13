@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import type { EmailOtpType } from "@supabase/supabase-js";
-import { createClient } from "@/lib/supabase/server";
+import { createClient } from "@/shared/db/server";
 
 /**
  * Destino dos links de e-mail (confirmação de cadastro e troca de senha).

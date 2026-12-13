@@ -4,14 +4,14 @@ import { getMinhaLoja } from "@/lib/loja";
 import { brl, iniciais } from "@/lib/formatar";
 import { hojeBrasil, linkCobranca, montarMensagem, statusDaParcela } from "@/lib/cobranca";
 import { evolutionConfigurada } from "@/lib/evolution";
-import type { Parcela } from "@/lib/tipos";
+import type { Installment } from "@/lib/tipos";
 import { AcoesParcela } from "./acoes-parcela";
 import { FormCobranca } from "./form-cobranca";
 import { ligarCobrancaDaVenda } from "../actions";
 
 export const metadata: Metadata = { title: "Caderninho" };
 
-type Venda = NonNullable<Parcela["vendas"]>;
+type Sale = NonNullable<Installment["sales"]>;
 
 export default async function CaderninhoPage({ searchParams }: PageProps<"/painel/caderninho">) {
   const { aba } = await searchParams;
@@ -22,28 +22,28 @@ export default async function CaderninhoPage({ searchParams }: PageProps<"/paine
   // meia-noite de Brasília, 30 dias atrás
   const trintaDiasAtras = new Date(new Date(`${hoje}T03:00:00Z`).getTime() - 30 * 86_400_000).toISOString();
   const base = supabase
-    .from("parcelas")
-    .select("id, venda_id, numero, total_parcelas, valor, vence_em, pago_em, lembretes, ultimo_lembrete_em, vendas(cliente_nome, cliente_whatsapp, cobranca_automatica, criado_em, venda_itens(produto_nome, tamanho, quantidade))")
-    .eq("loja_id", loja.id);
+    .from("installments")
+    .select("id, sale_id, number, total_installments, amount, due_on, paid_at, reminders_sent, last_reminder_on, sales(customer_name, customer_whatsapp, auto_reminders, created_at, sale_items(product_name, size, quantity))")
+    .eq("store_id", loja.id);
   const { data } = verRecebidas
-    ? await base.gte("pago_em", trintaDiasAtras).order("pago_em", { ascending: false })
-    : await base.is("pago_em", null).order("vence_em", { ascending: true });
-  const parcelas = (data ?? []) as unknown as Parcela[];
-  const vendaDe = (p: Parcela) => (Array.isArray(p.vendas) ? p.vendas[0] : p.vendas) as Venda | null;
+    ? await base.gte("paid_at", trintaDiasAtras).order("paid_at", { ascending: false })
+    : await base.is("paid_at", null).order("due_on", { ascending: true });
+  const parcelas = (data ?? []) as unknown as Installment[];
+  const vendaDe = (p: Installment) => (Array.isArray(p.sales) ? p.sales[0] : p.sales) as Sale | null;
 
   // Agrupa por venda (cada venda do caderninho = uma pessoa + as peças que ela levou)
-  const grupos = new Map<string, { venda: Venda | null; parcelas: Parcela[] }>();
+  const grupos = new Map<string, { venda: Sale | null; parcelas: Installment[] }>();
   for (const p of parcelas) {
-    const g = grupos.get(p.venda_id) ?? { venda: vendaDe(p), parcelas: [] };
+    const g = grupos.get(p.sale_id) ?? { venda: vendaDe(p), parcelas: [] };
     g.parcelas.push(p);
-    grupos.set(p.venda_id, g);
+    grupos.set(p.sale_id, g);
   }
 
   const abertas = verRecebidas ? [] : parcelas;
-  const totalAberto = abertas.reduce((a, p) => a + Number(p.valor), 0);
-  const atrasado = abertas.filter((p) => statusDaParcela(p, hoje) === "atrasada").reduce((a, p) => a + Number(p.valor), 0);
-  const seteDias = abertas.filter((p) => ["hoje", "proxima"].includes(statusDaParcela(p, hoje))).reduce((a, p) => a + Number(p.valor), 0);
-  const whatsConectado = evolutionConfigurada && Boolean(loja.wa_instancia);
+  const totalAberto = abertas.reduce((a, p) => a + Number(p.amount), 0);
+  const atrasado = abertas.filter((p) => statusDaParcela(p, hoje) === "atrasada").reduce((a, p) => a + Number(p.amount), 0);
+  const seteDias = abertas.filter((p) => ["hoje", "proxima"].includes(statusDaParcela(p, hoje))).reduce((a, p) => a + Number(p.amount), 0);
+  const whatsConectado = evolutionConfigurada && Boolean(loja.wa_instance);
 
   return (
     <>
@@ -86,9 +86,9 @@ export default async function CaderninhoPage({ searchParams }: PageProps<"/paine
           )}
 
           {[...grupos.entries()].map(([vendaId, { venda, parcelas: ps }]) => {
-            const nome = venda?.cliente_nome ?? "Sem nome";
-            const devendo = ps.filter((p) => !p.pago_em).reduce((a, p) => a + Number(p.valor), 0);
-            const pecas = venda?.venda_itens?.map((i) => `${i.produto_nome} (${i.tamanho})`).join(", ");
+            const nome = venda?.customer_name ?? "Sem nome";
+            const devendo = ps.filter((p) => !p.paid_at).reduce((a, p) => a + Number(p.amount), 0);
+            const pecas = venda?.sale_items?.map((i) => `${i.product_name} (${i.size})`).join(", ");
             return (
               <article key={vendaId} className="cartao flex flex-col gap-3">
                 <div className="flex items-start gap-3">
@@ -97,38 +97,38 @@ export default async function CaderninhoPage({ searchParams }: PageProps<"/paine
                     <span className="font-bold">{nome}</span>
                     {pecas && <span className="truncate text-[13px] text-muted">{pecas}</span>}
                     <span className="text-[13px] text-muted">
-                      {venda?.cliente_whatsapp ? `WhatsApp ${venda.cliente_whatsapp.replace(/^55(\d{2})(\d{4,5})(\d{4})$/, "($1) $2-$3")}` : "Sem WhatsApp"}
+                      {venda?.customer_whatsapp ? `WhatsApp ${venda.customer_whatsapp.replace(/^55(\d{2})(\d{4,5})(\d{4})$/, "($1) $2-$3")}` : "Sem WhatsApp"}
                     </span>
                   </div>
                   {!verRecebidas && <span className="text-lg font-bold text-deep">{brl(devendo)}</span>}
                 </div>
 
-                {!verRecebidas && venda?.cliente_whatsapp && (
-                  <form action={ligarCobrancaDaVenda.bind(null, vendaId, !venda.cobranca_automatica)} className="flex items-center justify-between gap-3 rounded-2xl bg-blush px-3.5 py-2.5 text-sm">
-                    <span>Lembretes automáticos: <strong>{venda.cobranca_automatica ? "ligados" : "desligados"}</strong></span>
-                    <button className="font-bold text-deep">{venda.cobranca_automatica ? "Desligar" : "Ligar"}</button>
+                {!verRecebidas && venda?.customer_whatsapp && (
+                  <form action={ligarCobrancaDaVenda.bind(null, vendaId, !venda.auto_reminders)} className="flex items-center justify-between gap-3 rounded-2xl bg-blush px-3.5 py-2.5 text-sm">
+                    <span>Lembretes automáticos: <strong>{venda.auto_reminders ? "ligados" : "desligados"}</strong></span>
+                    <button className="font-bold text-deep">{venda.auto_reminders ? "Desligar" : "Ligar"}</button>
                   </form>
                 )}
 
                 <ul className="flex flex-col">
                   {ps.map((p) => {
                     const st = statusDaParcela(p, hoje);
-                    const mensagem = montarMensagem(loja.cobranca_mensagem, {
-                      nome: venda?.cliente_nome ?? null,
-                      loja: loja.nome,
-                      numero: p.numero,
-                      total: p.total_parcelas,
-                      valor: Number(p.valor),
-                      venceEm: p.vence_em,
-                      chavePix: loja.chave_pix,
+                    const mensagem = montarMensagem(loja.reminder_message, {
+                      nome: venda?.customer_name ?? null,
+                      loja: loja.name,
+                      numero: p.number,
+                      total: p.total_installments,
+                      valor: Number(p.amount),
+                      venceEm: p.due_on,
+                      chavePix: loja.pix_key,
                     }, hoje);
                     return (
                       <li key={p.id} className="border-t border-soft py-3 first:border-0">
                         <AcoesParcela
-                          parcela={{ id: p.id, numero: p.numero, total: p.total_parcelas, valor: Number(p.valor), venceEm: p.vence_em, pagoEm: p.pago_em, lembretes: p.lembretes, ultimoLembrete: p.ultimo_lembrete_em }}
+                          parcela={{ id: p.id, numero: p.number, total: p.total_installments, valor: Number(p.amount), venceEm: p.due_on, pagoEm: p.paid_at, lembretes: p.reminders_sent, ultimoLembrete: p.last_reminder_on }}
                           status={st}
-                          linkWhats={linkCobranca(venda?.cliente_whatsapp, mensagem)}
-                          podeEnviarDireto={whatsConectado && Boolean(venda?.cliente_whatsapp)}
+                          linkWhats={linkCobranca(venda?.customer_whatsapp, mensagem)}
+                          podeEnviarDireto={whatsConectado && Boolean(venda?.customer_whatsapp)}
                           hoje={hoje}
                         />
                       </li>
@@ -143,13 +143,13 @@ export default async function CaderninhoPage({ searchParams }: PageProps<"/paine
         <aside className="flex min-w-0 flex-[1_1_320px] flex-col gap-4 lg:sticky lg:top-6">
           <FormCobranca
             loja={{
-              nome: loja.nome,
-              cobranca_ativa: loja.cobranca_ativa ?? true,
-              cobranca_dias_antes: loja.cobranca_dias_antes ?? 1,
-              cobranca_repetir_dias: loja.cobranca_repetir_dias ?? 3,
-              cobranca_max_atraso: loja.cobranca_max_atraso ?? 3,
-              cobranca_mensagem: loja.cobranca_mensagem ?? "",
-              chave_pix: loja.chave_pix ?? "",
+              nome: loja.name,
+              cobranca_ativa: loja.reminders_enabled ?? true,
+              cobranca_dias_antes: loja.reminder_days_before ?? 1,
+              cobranca_repetir_dias: loja.reminder_repeat_days ?? 3,
+              cobranca_max_atraso: loja.reminder_max_overdue ?? 3,
+              cobranca_mensagem: loja.reminder_message ?? "",
+              chave_pix: loja.pix_key ?? "",
             }}
             whatsConectado={whatsConectado}
             hoje={hoje}

@@ -2,24 +2,24 @@
 
 import { useActionState, useState } from "react";
 import { abrirSacola } from "../actions";
-import type { Fornecedora } from "@/lib/tipos";
+import type { Supplier } from "@/lib/tipos";
 
 const MESES = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
 
-export function FormNovaSacola({ empresas }: { empresas: Fornecedora[] }) {
+export function FormNovaSacola({ empresas }: { empresas: Supplier[] }) {
   const [estado, acao, enviando] = useActionState(abrirSacola, undefined);
   const [empresaId, setEmpresaId] = useState(empresas[0]?.id ?? "nova");
   const empresa = empresas.find((e) => e.id === empresaId);
-  const [dias, setDias] = useState(String(empresa?.prazo_dias ?? 60));
-  const [percentual, setPercentual] = useState(String(empresa?.percentual_lucro ?? 30));
+  const [dias, setDias] = useState(String(empresa?.term_days ?? 60));
+  const [percentual, setPercentual] = useState(String(empresa?.profit_percent ?? 30));
   const hoje = new Date();
 
   function escolher(id: string) {
     setEmpresaId(id);
     const e = empresas.find((x) => x.id === id);
     if (e) {
-      setDias(String(e.prazo_dias));
-      setPercentual(String(e.percentual_lucro));
+      setDias(String(e.term_days));
+      setPercentual(String(e.profit_percent));
     }
   }
 
@@ -42,7 +42,7 @@ export function FormNovaSacola({ empresas }: { empresas: Fornecedora[] }) {
               onClick={() => escolher(e.id)}
               className={`rounded-full border-[1.5px] px-4 py-2.5 text-sm font-bold ${e.id === empresaId ? "border-deep bg-deep text-white" : "border-petal bg-white"}`}
             >
-              {e.nome}
+              {e.name}
             </button>
           ))}
           <button

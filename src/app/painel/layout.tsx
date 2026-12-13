@@ -10,12 +10,12 @@ export default async function PainelLayout({ children }: LayoutProps<"/painel">)
   const { loja } = await getMinhaLoja();
 
   return (
-    <div style={estiloDoTema(loja.tema, loja.cor_personalizada)} className="flex min-h-screen bg-blush text-ink">
+    <div style={estiloDoTema(loja.theme, loja.custom_color)} className="flex min-h-screen bg-blush text-ink">
       <aside className="sticky top-0 hidden h-screen w-[264px] shrink-0 flex-col gap-7 border-r border-petal bg-white px-5 py-7 lg:flex">
         <div className="flex items-center gap-3 px-2">
-          <MarcaLoja nome={loja.nome} logo={loja.logo_url} />
+          <MarcaLoja nome={loja.name} logo={loja.logo_url} />
           <span className="flex min-w-0 flex-col">
-            <span className="truncate font-elegante text-xl italic">{loja.nome}</span>
+            <span className="truncate font-elegante text-xl italic">{loja.name}</span>
             <span className="text-xs text-muted">Painel da loja</span>
           </span>
         </div>
@@ -36,8 +36,8 @@ export default async function PainelLayout({ children }: LayoutProps<"/painel">)
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="flex items-center justify-between gap-3 bg-white px-5 py-4 lg:hidden">
           <div className="flex min-w-0 items-center gap-3">
-            <MarcaLoja nome={loja.nome} logo={loja.logo_url} />
-            <span className="truncate font-elegante text-xl italic">{loja.nome}</span>
+            <MarcaLoja nome={loja.name} logo={loja.logo_url} />
+            <span className="truncate font-elegante text-xl italic">{loja.name}</span>
           </div>
           <form action={sair}>
             <button aria-label="Sair" className="flex size-11 items-center justify-center rounded-full text-muted">

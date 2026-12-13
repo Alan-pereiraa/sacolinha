@@ -2,7 +2,7 @@
 
 import { miniatura } from "@/lib/fotos";
 import { useEffect, useState, useTransition } from "react";
-import type { Produto } from "@/lib/tipos";
+import type { Product } from "@/lib/tipos";
 import { legendaDaPeca } from "@/lib/legenda";
 import { dataCurta } from "@/lib/formatar";
 import { FotoPeca } from "@/components/peca";
@@ -23,7 +23,7 @@ export function PainelDivulgar({
   site: string;
   temInstancia: boolean;
   grupo: { id: string; nome: string } | null;
-  produtos: Produto[];
+  produtos: Product[];
 }) {
   const [estado, setEstado] = useState<EstadoConexao | "carregando">(temInstancia ? "carregando" : "close");
   const [qr, setQr] = useState<string | null>(null);
@@ -31,7 +31,7 @@ export function PainelDivulgar({
   const [erro, setErro] = useState("");
   const [aviso, setAviso] = useState("");
   const [selecionados, setSelecionados] = useState<string[]>(
-    produtos.filter((p) => !p.novidade_enviada_em).slice(0, 8).map((p) => p.id),
+    produtos.filter((p) => !p.announced_at).slice(0, 8).map((p) => p.id),
   );
   const [abertura, setAbertura] = useState(`Oii, gente! 💕 Chegou sacola nova na ${lojaNome}. Olha só as novidades:`);
   const [pendente, iniciar] = useTransition();
@@ -181,11 +181,11 @@ export function PainelDivulgar({
                       onChange={() => setSelecionados((s) => (on ? s.filter((x) => x !== p.id) : [...s, p.id]))}
                       className="size-5 accent-[var(--deep)]"
                     />
-                    <FotoPeca foto={miniatura(p.fotos[0])} categoria={p.categoria} alt="" className="h-14 w-11 shrink-0 rounded-t-full rounded-b-md" tamanhoIlustracao={30} />
+                    <FotoPeca foto={miniatura(p.photos[0])} categoria={p.category} alt="" className="h-14 w-11 shrink-0 rounded-t-full rounded-b-md" tamanhoIlustracao={30} />
                     <span className="flex min-w-0 flex-1 flex-col">
-                      <span className="truncate font-semibold">{p.nome}</span>
+                      <span className="truncate font-semibold">{p.name}</span>
                       <span className="text-xs text-muted">
-                        {p.novidade_enviada_em ? `Já enviada em ${dataCurta(p.novidade_enviada_em)}` : "Ainda não divulgada"}
+                        {p.announced_at ? `Já enviada em ${dataCurta(p.announced_at)}` : "Ainda não divulgada"}
                       </span>
                     </span>
                   </label>
@@ -201,7 +201,7 @@ export function PainelDivulgar({
           <span className="text-xs font-bold tracking-widest text-[#5C4A3D] uppercase">Prévia no grupo</span>
           {exemplo ? (
             <div className="flex max-w-[300px] flex-col gap-2 self-end rounded-2xl rounded-tr-sm bg-[#D9FDD3] p-1.5 text-[14px] text-[#111B21] shadow-sm">
-              <FotoPeca foto={exemplo.fotos[0]} categoria={exemplo.categoria} alt="" className="aspect-square w-full rounded-xl" tamanhoIlustracao={90} />
+              <FotoPeca foto={exemplo.photos[0]} categoria={exemplo.category} alt="" className="aspect-square w-full rounded-xl" tamanhoIlustracao={90} />
               <p className="px-1.5 pb-1 whitespace-pre-line">
                 {legendaDaPeca(exemplo, lojaNome, `${site || ""}/${lojaSlug}/p/…`).replace(/\*/g, "")}
               </p>

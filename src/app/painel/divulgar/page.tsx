@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { getMinhaLoja } from "@/lib/loja";
 import { evolutionConfigurada } from "@/lib/evolution";
-import type { Produto } from "@/lib/tipos";
+import type { Product } from "@/lib/tipos";
 import { PainelDivulgar } from "./painel-divulgar";
 
 export const metadata: Metadata = { title: "Divulgar no WhatsApp" };
@@ -10,13 +10,13 @@ export default async function DivulgarPage() {
   const { supabase, loja } = await getMinhaLoja();
 
   const { data } = await supabase
-    .from("produtos")
-    .select("id, nome, preco, fotos, categoria, novidade_enviada_em, variantes(tamanho, estoque)")
-    .eq("loja_id", loja.id)
-    .eq("visivel", true)
-    .order("criado_em", { ascending: false })
+    .from("products")
+    .select("id, name, price, photos, category, announced_at, product_variants(size, stock)")
+    .eq("store_id", loja.id)
+    .eq("visible", true)
+    .order("created_at", { ascending: false })
     .limit(60);
-  const produtos = ((data ?? []) as unknown as Produto[]).filter((p) => (p.variantes ?? []).some((v) => v.estoque > 0));
+  const produtos = ((data ?? []) as unknown as Product[]).filter((p) => (p.product_variants ?? []).some((v) => v.stock > 0));
 
   return (
     <>
@@ -34,11 +34,11 @@ export default async function DivulgarPage() {
         </section>
       ) : (
         <PainelDivulgar
-          lojaNome={loja.nome}
+          lojaNome={loja.name}
           lojaSlug={loja.slug}
           site={(process.env.NEXT_PUBLIC_SITE_URL ?? "").replace(/\/$/, "")}
-          temInstancia={Boolean(loja.wa_instancia)}
-          grupo={loja.wa_grupo_id ? { id: loja.wa_grupo_id, nome: loja.wa_grupo_nome ?? "Grupo" } : null}
+          temInstancia={Boolean(loja.wa_instance)}
+          grupo={loja.wa_group_id ? { id: loja.wa_group_id, nome: loja.wa_group_name ?? "Grupo" } : null}
           produtos={produtos}
         />
       )}

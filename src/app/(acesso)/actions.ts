@@ -3,7 +3,7 @@
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { createClient } from "@/lib/supabase/server";
+import { createClient } from "@/shared/db/server";
 import { slugify } from "@/lib/formatar";
 
 export type EstadoForm = { erro?: string; ok?: string } | undefined;
@@ -22,7 +22,7 @@ function traduzErro(msg: string) {
   if (/already registered|already been registered/i.test(msg)) return "Este e-mail já tem conta. Tente entrar.";
   if (/password should be at least/i.test(msg)) return "A senha precisa ter pelo menos 8 caracteres.";
   if (/rate limit/i.test(msg)) return "Muitas tentativas. Espere um pouco e tente de novo.";
-  if (/lojas_slug_key|duplicate key/i.test(msg)) return "Esse endereço de vitrine já está em uso. Escolha outro.";
+  if (/stores_slug_key|duplicate key/i.test(msg)) return "Esse endereço de vitrine já está em uso. Escolha outro.";
   return "Não deu certo agora. Tente de novo em instantes.";
 }
 
@@ -52,7 +52,7 @@ export async function checarSlug(slug: string) {
   if (s.length < 3) return { ok: false, slug: s, motivo: "Use pelo menos 3 letras." };
   if (SLUGS_RESERVADOS.includes(s)) return { ok: false, slug: s, motivo: "Esse endereço é reservado. Escolha outro." };
   const supabase = await createClient();
-  const { data } = await supabase.rpc("slug_disponivel", { p_slug: s });
+  const { data } = await supabase.rpc("is_slug_available", { p_slug: s });
   return data ? { ok: true, slug: s } : { ok: false, slug: s, motivo: "Esse endereço já está em uso." };
 }
 
@@ -71,7 +71,7 @@ const cadastroSchema = z.object({
     .refine((v) => v.length >= 3, "O endereço precisa ter pelo menos 3 letras.")
     .refine((v) => !SLUGS_RESERVADOS.includes(v), "Esse endereço é reservado. Escolha outro."),
   cidade: z.string().trim().optional(),
-  tema: z.enum(["rosa", "lilas", "pessego", "salvia"]).default("rosa"),
+  tema: z.enum(["rose", "lilac", "peach", "sage"]).default("rose"),
   empresa_nome: z.string().trim().min(2, "Diga o nome da empresa que te passa a sacola.").max(60),
   sacola_recebida_em: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Informe quando recebeu a sacola."),
   sacola_dias: z.coerce.number().int().min(7).max(180),
@@ -85,7 +85,7 @@ export async function cadastrar(_: EstadoForm, form: FormData): Promise<EstadoFo
   const d = parsed.data;
 
   const supabase = await createClient();
-  const { data: livre } = await supabase.rpc("slug_disponivel", { p_slug: d.loja_slug });
+  const { data: livre } = await supabase.rpc("is_slug_available", { p_slug: d.loja_slug });
   if (!livre) return { erro: "Esse endereço de vitrine já está em uso. Escolha outro." };
 
   // Número salvo com DDI do Brasil
@@ -97,16 +97,16 @@ export async function cadastrar(_: EstadoForm, form: FormData): Promise<EstadoFo
     options: {
       emailRedirectTo: `${await origem()}/auth/confirm?next=/painel`,
       data: {
-        nome: d.nome,
+        full_name: d.nome,
         whatsapp,
-        loja_nome: d.loja_nome,
-        loja_slug: d.loja_slug,
-        cidade: d.cidade ?? "",
-        tema: d.tema,
-        empresa_nome: d.empresa_nome,
-        sacola_recebida_em: d.sacola_recebida_em,
-        sacola_dias: String(d.sacola_dias),
-        percentual_lucro: String(d.percentual_lucro),
+        store_name: d.loja_nome,
+        store_slug: d.loja_slug,
+        city: d.cidade ?? "",
+        theme: d.tema,
+        supplier_name: d.empresa_nome,
+        consignment_received_on: d.sacola_recebida_em,
+        consignment_days: String(d.sacola_dias),
+        profit_percent: String(d.percentual_lucro),
       },
     },
   });

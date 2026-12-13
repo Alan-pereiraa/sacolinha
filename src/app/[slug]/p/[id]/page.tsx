@@ -15,9 +15,9 @@ export async function generateMetadata({ params }: PageProps<"/[slug]/p/[id]">):
   const produto = loja ? await getProdutoPublico(loja.id, id) : null;
   if (!loja || !produto) return { title: "Peça não encontrada" };
   return {
-    title: { absolute: `${produto.nome} · ${loja.nome}` },
-    description: `${produto.nome} por ${brl(produto.preco)}. Chame no WhatsApp.`,
-    openGraph: { title: `${produto.nome} · ${brl(produto.preco)}`, images: produto.fotos.slice(0, 1) },
+    title: { absolute: `${produto.name} · ${loja.name}` },
+    description: `${produto.name} por ${brl(produto.price)}. Chame no WhatsApp.`,
+    openGraph: { title: `${produto.name} · ${brl(produto.price)}`, images: produto.photos.slice(0, 1) },
   };
 }
 
@@ -28,11 +28,11 @@ export default async function ProdutoPage({ params }: PageProps<"/[slug]/p/[id]"
   const produto = await getProdutoPublico(loja.id, id);
   if (!produto) notFound();
 
-  const fonte = fonteDaLoja(loja.fonte);
-  const tamanhos = ordenarTamanhos(produto.variantes ?? []).map((v) => ({ tamanho: v.tamanho, disponivel: v.estoque > 0 }));
+  const fonte = fonteDaLoja(loja.font);
+  const tamanhos = ordenarTamanhos(produto.product_variants ?? []).map((v) => ({ tamanho: v.size, disponivel: v.stock > 0 }));
 
   return (
-    <div style={estiloDoTema(loja.tema, loja.cor_personalizada)} className="min-h-screen bg-blush text-ink">
+    <div style={estiloDoTema(loja.theme, loja.custom_color)} className="min-h-screen bg-blush text-ink">
       <CabecalhoLoja loja={loja}>
         <Link href={`/${loja.slug}`} className="flex items-center gap-2 py-2.5 font-semibold text-deep">
           <IconeVoltar tamanho={18} /> Voltar para a vitrine
@@ -40,26 +40,26 @@ export default async function ProdutoPage({ params }: PageProps<"/[slug]/p/[id]"
       </CabecalhoLoja>
 
       <main className="mx-auto flex max-w-[1240px] flex-wrap gap-12 px-6">
-        <Galeria fotos={produto.fotos} categoria={produto.categoria} nome={produto.nome} formato={formatoDaLoja(loja.formato).foto} />
+        <Galeria fotos={produto.photos} categoria={produto.category} nome={produto.name} formato={formatoDaLoja(loja.photo_shape).foto} />
 
         <section className="flex min-w-0 flex-[1_1_380px] flex-col gap-5 pt-2">
           <div className="flex flex-col gap-2">
-            <span className="text-[13px] tracking-[0.08em] text-muted uppercase">{nomeCategoria(produto.categoria)}</span>
-            <h1 className={`text-4xl leading-tight not-italic sm:text-5xl ${fonte}`}>{produto.nome}</h1>
+            <span className="text-[13px] tracking-[0.08em] text-muted uppercase">{nomeCategoria(produto.category)}</span>
+            <h1 className={`text-4xl leading-tight not-italic sm:text-5xl ${fonte}`}>{produto.name}</h1>
             <div className="mt-1 flex flex-wrap items-baseline gap-3">
-              <span className="text-3xl font-bold text-deep">{brl(produto.preco)}</span>
+              <span className="text-3xl font-bold text-deep">{brl(produto.price)}</span>
               <span className="text-sm text-muted">Pix, cartão ou combinado</span>
             </div>
           </div>
-          {produto.cor && <p className="text-sm"><strong>Cor:</strong> {produto.cor}</p>}
+          {produto.color && <p className="text-sm"><strong>Cor:</strong> {produto.color}</p>}
           <EscolhaPeca
             tamanhos={tamanhos}
             whatsapp={loja.whatsapp}
-            nome={produto.nome}
-            preco={brl(produto.preco)}
+            nome={produto.name}
+            preco={brl(produto.price)}
             caminho={`/${loja.slug}/p/${produto.id}`}
           />
-          {produto.descricao && <p className="leading-relaxed whitespace-pre-line text-muted">{produto.descricao}</p>}
+          {produto.description && <p className="leading-relaxed whitespace-pre-line text-muted">{produto.description}</p>}
         </section>
       </main>
 

@@ -11,7 +11,7 @@ function ean13(base12: string) {
 export const DEMO_USER = {
   id: id(1),
   email: "demo@sacolinha.app",
-  user_metadata: { nome: "Marina" },
+  user_metadata: { full_name: "Marina" },
 };
 
 export const LOJA_ID = id(2);
@@ -27,30 +27,30 @@ export function dadosIniciais(): Record<string, Linha[]> {
   const diasAtras = (d: number) => new Date(agora.getTime() - d * 86_400_000).toISOString();
 
   const produtos: [string, string, number, string, [string, number, number][]][] = [
-    ["Conjunto Renda Rosé", "conjuntos", 89.9, "Renda macia, bojo leve sem aro e calcinha com cós em renda.", [["40", 1, 1], ["42", 1, 2], ["44", 0, 1], ["46", 2, 0]]],
-    ["Sutiã Push-up Delicate", "sutias", 59.9, "Bojo com efeito push-up e alças reguláveis.", [["40", 2, 0], ["42", 1, 1], ["44", 1, 1]]],
-    ["Calcinha Fio Renda", "calcinhas", 24.9, "Renda delicada e elástico que não marca.", [["P", 3, 2], ["M", 2, 4], ["G", 2, 2], ["GG", 0, 1]]],
-    ["Body Rendado Noite", "bodies", 99.9, "Body todo em renda com fechamento em colchetes.", [["P", 1, 0], ["M", 0, 1]]],
-    ["Camisola Cetim Blush", "camisolas", 79.9, "Cetim leve com alças finas e acabamento em renda.", [["M", 1, 1], ["G", 1, 0]]],
-    ["Calcinha Cintura Alta", "calcinhas", 29.9, "Microfibra com cintura alta e toque gelado.", [["M", 2, 1], ["G", 2, 0], ["GG", 1, 1]]],
-    ["Conjunto Tule Bordado", "conjuntos", 109.9, "Tule transparente com bordado floral.", [["42", 1, 0], ["44", 1, 1]]],
-    ["Body Cavado Liso", "bodies", 84.9, "Liso, cavado e confortável para o dia a dia.", [["P", 1, 0], ["M", 1, 0], ["G", 1, 0]]],
+    ["Conjunto Renda Rosé", "sets", 89.9, "Renda macia, bojo leve sem aro e calcinha com cós em renda.", [["40", 1, 1], ["42", 1, 2], ["44", 0, 1], ["46", 2, 0]]],
+    ["Sutiã Push-up Delicate", "bras", 59.9, "Bojo com efeito push-up e alças reguláveis.", [["40", 2, 0], ["42", 1, 1], ["44", 1, 1]]],
+    ["Calcinha Fio Renda", "panties", 24.9, "Renda delicada e elástico que não marca.", [["P", 3, 2], ["M", 2, 4], ["G", 2, 2], ["GG", 0, 1]]],
+    ["Body Rendado Noite", "bodysuits", 99.9, "Body todo em renda com fechamento em colchetes.", [["P", 1, 0], ["M", 0, 1]]],
+    ["Camisola Cetim Blush", "nightgowns", 79.9, "Cetim leve com alças finas e acabamento em renda.", [["M", 1, 1], ["G", 1, 0]]],
+    ["Calcinha Cintura Alta", "panties", 29.9, "Microfibra com cintura alta e toque gelado.", [["M", 2, 1], ["G", 2, 0], ["GG", 1, 1]]],
+    ["Conjunto Tule Bordado", "sets", 109.9, "Tule transparente com bordado floral.", [["42", 1, 0], ["44", 1, 1]]],
+    ["Body Cavado Liso", "bodysuits", 84.9, "Liso, cavado e confortável para o dia a dia.", [["P", 1, 0], ["M", 1, 0], ["G", 1, 0]]],
   ];
 
   const linhasProdutos: Linha[] = [];
   const linhasVariantes: Linha[] = [];
   let n = 100;
-  produtos.forEach(([nome, categoria, preco, descricao, tams], i) => {
+  produtos.forEach(([name, category, price, description, tams], i) => {
     const pid = id(10 + i);
     linhasProdutos.push({
-      id: pid, loja_id: LOJA_ID, sacola_id: i >= 6 ? SACOLA2_ID : SACOLA_ID, nome, categoria, preco, descricao,
-      cor: "Rosé", fotos: [], visivel: true, novidade_enviada_em: i < 3 ? diasAtras(5) : null,
-      criado_em: diasAtras(14 - i),
+      id: pid, store_id: LOJA_ID, consignment_id: i >= 6 ? SACOLA2_ID : SACOLA_ID, name, category, price, description,
+      color: "Rosé", photos: [], visible: true, announced_at: i < 3 ? diasAtras(5) : null,
+      created_at: diasAtras(14 - i),
     });
-    tams.forEach(([tamanho, estoque, vendidos]) => {
+    tams.forEach(([size, stock, sold]) => {
       linhasVariantes.push({
-        id: id(n), produto_id: pid, loja_id: LOJA_ID, tamanho, estoque, vendidos,
-        codigo_barras: ean13(`789123${String(n).padStart(6, "0")}`),
+        id: id(n), product_id: pid, store_id: LOJA_ID, size, stock, sold,
+        barcode: ean13(`789123${String(n).padStart(6, "0")}`),
       });
       n++;
     });
@@ -59,61 +59,60 @@ export function dadosIniciais(): Record<string, Linha[]> {
   const hojeISO = (d: number) => new Date(agora.getTime() + d * 86_400_000).toISOString().slice(0, 10);
   const venda = (k: number, dias: number, forma: string, total: number, itens: [string, string][], cliente: string | null = null, whats: string | null = null, parcelasVenc: number[] = []) => ({
     venda: {
-      id: id(300 + k), loja_id: LOJA_ID, sacola_id: SACOLA_ID, total, lucro: Math.round(total * 30) / 100, forma_pagamento: forma,
-      parcelas: Math.max(1, parcelasVenc.length), cliente_nome: cliente, cliente_whatsapp: whats, cobranca_automatica: Boolean(whats),
-      pago: forma !== "fiado", criado_em: diasAtras(dias),
+      id: id(300 + k), store_id: LOJA_ID, consignment_id: SACOLA_ID, total, profit: Math.round(total * 30) / 100, payment_method: forma,
+      installments: Math.max(1, parcelasVenc.length), customer_name: cliente, customer_whatsapp: whats, auto_reminders: Boolean(whats),
+      paid: forma !== "tab", created_at: diasAtras(dias),
     },
-    itens: itens.map(([produto_nome, tamanho], j) => ({
-      id: id(400 + k * 10 + j), venda_id: id(300 + k), variante_id: null, produto_nome, tamanho, preco: total / itens.length, quantidade: 1,
-      sacola_id: SACOLA_ID, lucro: Math.round((total / itens.length) * 30) / 100,
+    itens: itens.map(([product_name, size], j) => ({
+      id: id(400 + k * 10 + j), sale_id: id(300 + k), variant_id: null, product_name, size, price: total / itens.length, quantity: 1,
+      consignment_id: SACOLA_ID, profit: Math.round((total / itens.length) * 30) / 100,
     })),
     parcelas: parcelasVenc.map((venc, j) => ({
-      id: id(600 + k * 10 + j), loja_id: LOJA_ID, venda_id: id(300 + k), numero: j + 1, total_parcelas: parcelasVenc.length,
-      valor: Math.round((total / parcelasVenc.length) * 100) / 100, vence_em: hojeISO(venc),
-      pago_em: venc < -20 ? diasAtras(-venc - 25) : null, lembretes: venc < 0 ? 1 : 0, lembretes_atraso: venc < 0 ? 1 : 0,
-      ultimo_lembrete_em: venc < 0 ? hojeISO(venc) : null, criado_em: diasAtras(dias),
+      id: id(600 + k * 10 + j), store_id: LOJA_ID, sale_id: id(300 + k), number: j + 1, total_installments: parcelasVenc.length,
+      amount: Math.round((total / parcelasVenc.length) * 100) / 100, due_on: hojeISO(venc),
+      paid_at: venc < -20 ? diasAtras(-venc - 25) : null, reminders_sent: venc < 0 ? 1 : 0, overdue_reminders_sent: venc < 0 ? 1 : 0,
+      last_reminder_on: venc < 0 ? hojeISO(venc) : null, created_at: diasAtras(dias),
     })),
   });
   const vendas = [
     venda(1, 0, "pix", 89.9, [["Conjunto Renda Rosé", "42"]]),
-    venda(2, 1, "cartao", 74.7, [["Calcinha Fio Renda", "M"], ["Calcinha Fio Renda", "M"], ["Calcinha Fio Renda", "P"]]),
-    venda(3, 2, "fiado", 99.9, [["Body Rendado Noite", "M"]], "Juliana Costa", "5542999991111", [-3, 28, 58]),
-    venda(4, 3, "dinheiro", 79.9, [["Camisola Cetim Blush", "M"]]),
-    venda(5, 4, "fiado", 59.9, [["Sutiã Push-up Delicate", "44"]], "Patrícia do salão", "5542999992222", [1]),
+    venda(2, 1, "card", 74.7, [["Calcinha Fio Renda", "M"], ["Calcinha Fio Renda", "M"], ["Calcinha Fio Renda", "P"]]),
+    venda(3, 2, "tab", 99.9, [["Body Rendado Noite", "M"]], "Juliana Costa", "5542999991111", [-3, 28, 58]),
+    venda(4, 3, "cash", 79.9, [["Camisola Cetim Blush", "M"]]),
+    venda(5, 4, "tab", 59.9, [["Sutiã Push-up Delicate", "44"]], "Patrícia do salão", "5542999992222", [1]),
     venda(6, 6, "pix", 119.6, [["Calcinha Cintura Alta", "M"], ["Calcinha Fio Renda", "G"], ["Sutiã Push-up Delicate", "42"]]),
-    venda(7, 9, "fiado", 109.9, [["Conjunto Tule Bordado", "44"]], "Larissa Ramos", null, [12, 46]),
+    venda(7, 9, "tab", 109.9, [["Conjunto Tule Bordado", "44"]], "Larissa Ramos", null, [12, 46]),
   ];
 
   return {
-    lojas: [{
-      id: LOJA_ID, dono_id: DEMO_USER.id, nome: "Boutique Rosé", slug: "boutique-rose", cidade: "Guarapuava, PR",
-      whatsapp: "5542999990000", tema: "rosa", fonte: "elegante", formato: "arco", logo_url: null, capa_url: null,
-      wa_instancia: null, wa_grupo_id: null, wa_grupo_nome: null, criado_em: diasAtras(20),
-      cobranca_ativa: true, cobranca_dias_antes: 1, cobranca_repetir_dias: 3, cobranca_max_atraso: 3,
-      cobranca_mensagem: null, chave_pix: "boutiquerose@email.com",
-      cor_personalizada: null, aviso_topo: null, destaque_etiqueta: null, destaque_titulo: null, destaque_texto: null,
-      destaque_botao: null, novidades_titulo: null, sobre_titulo: null,
-      sobre_texto: "Revendo lingerie há 3 anos aqui em Guarapuava. Atendo pelo WhatsApp, separo as peças e entrego em casa.",
-      contato_texto: null, vantagens: null, secoes: null, instagram: "boutiquerose", tiktok: null,
+    stores: [{
+      id: LOJA_ID, owner_id: DEMO_USER.id, name: "Boutique Rosé", slug: "boutique-rose", city: "Guarapuava, PR",
+      whatsapp: "5542999990000", theme: "rose", font: "elegant", photo_shape: "arch", logo_url: null, cover_url: null,
+      wa_instance: null, wa_group_id: null, wa_group_name: null, created_at: diasAtras(20),
+      reminders_enabled: true, reminder_days_before: 1, reminder_repeat_days: 3, reminder_max_overdue: 3,
+      reminder_message: null, pix_key: "boutiquerose@email.com",
+      custom_color: null, top_notice: null, highlight_label: null, highlight_title: null, highlight_text: null,
+      highlight_button: null, new_arrivals_title: null, about_title: null,
+      about_text: "Revendo lingerie há 3 anos aqui em Guarapuava. Atendo pelo WhatsApp, separo as peças e entrego em casa.",
+      contact_text: null, benefits: null, sections: null, instagram: "boutiquerose", tiktok: null,
     }],
-    fornecedoras: [
-      { id: EMPRESA1, loja_id: LOJA_ID, nome: "Lingerie Bella", percentual_lucro: 30, prazo_dias: 60, criado_em: diasAtras(20) },
-      { id: EMPRESA2, loja_id: LOJA_ID, nome: "Flor de Renda", percentual_lucro: 35, prazo_dias: 45, criado_em: diasAtras(8) },
+    suppliers: [
+      { id: EMPRESA1, store_id: LOJA_ID, name: "Lingerie Bella", profit_percent: 30, term_days: 60, created_at: diasAtras(20) },
+      { id: EMPRESA2, store_id: LOJA_ID, name: "Flor de Renda", profit_percent: 35, term_days: 45, created_at: diasAtras(8) },
     ],
-    sacolas: [{
-      id: SACOLA2_ID, loja_id: LOJA_ID, fornecedora_id: EMPRESA2, nome: "Sacola de Novembro", recebida_em: diasAtras(8).slice(0, 10),
-      devolver_ate: new Date(agora.getTime() + 37 * 86_400_000).toISOString().slice(0, 10),
-      percentual_lucro: 35, status: "aberta", fechada_em: null, criado_em: diasAtras(8),
+    consignments: [{
+      id: SACOLA2_ID, store_id: LOJA_ID, supplier_id: EMPRESA2, name: "Sacola de Novembro", received_on: diasAtras(8).slice(0, 10),
+      return_by: new Date(agora.getTime() + 37 * 86_400_000).toISOString().slice(0, 10),
+      profit_percent: 35, status: "open", closed_at: null, created_at: diasAtras(8),
     }, {
-      fornecedora_id: EMPRESA1,
-      id: SACOLA_ID, loja_id: LOJA_ID, nome: "Sacola de Novembro", recebida_em: diasAtras(14).slice(0, 10),
-      devolver_ate: new Date(agora.getTime() + 46 * 86_400_000).toISOString().slice(0, 10),
-      percentual_lucro: 30, status: "aberta", fechada_em: null, criado_em: diasAtras(14),
+      id: SACOLA_ID, store_id: LOJA_ID, supplier_id: EMPRESA1, name: "Sacola de Novembro", received_on: diasAtras(14).slice(0, 10),
+      return_by: new Date(agora.getTime() + 46 * 86_400_000).toISOString().slice(0, 10),
+      profit_percent: 30, status: "open", closed_at: null, created_at: diasAtras(14),
     }],
-    produtos: linhasProdutos,
-    variantes: linhasVariantes,
-    vendas: vendas.map((v) => v.venda),
-    venda_itens: vendas.flatMap((v) => v.itens),
-    parcelas: vendas.flatMap((v) => v.parcelas),
+    products: linhasProdutos,
+    product_variants: linhasVariantes,
+    sales: vendas.map((v) => v.venda),
+    sale_items: vendas.flatMap((v) => v.itens),
+    installments: vendas.flatMap((v) => v.parcelas),
   };
 }
